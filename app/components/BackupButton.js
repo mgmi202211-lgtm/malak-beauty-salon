@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { supabase } from "../../lib/supabase";
 
-export default function BackupButton() {
+export default function BackupButton({ placement = "fixed" } = {}) {
   const [visible, setVisible] = useState(false);
   const [busy, setBusy] = useState(false);
   const [lastBackup, setLastBackup] = useState(null);
@@ -87,15 +87,19 @@ export default function BackupButton() {
 
   if (!visible) return null;
 
+  const isHeader = placement === "header";
+
   return (
     <aside
       dir="rtl"
       style={{
-        position: "fixed",
+        position: isHeader ? "relative" : "fixed",
         zIndex: 1000,
-        left: 14,
-        bottom: 14,
-        width: "min(330px, calc(100vw - 28px))",
+        left: isHeader ? undefined : 14,
+        bottom: isHeader ? undefined : 14,
+        width: isHeader ? "min(290px, 100%)" : "min(330px, calc(100vw - 28px))",
+        maxWidth: isHeader ? "100%" : undefined,
+        flex: isHeader ? "1 1 250px" : undefined,
         padding: 14,
         border: "1px solid #b99a68",
         borderRadius: 14,
@@ -147,3 +151,4 @@ export default function BackupButton() {
     </aside>
   );
 }
+
