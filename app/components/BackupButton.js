@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { supabase } from "../../lib/supabase";
 
-export default function BackupButton({ placement = "fixed" } = {}) {
+export default function BackupButton({ placement = "hidden" } = {}) {
   const [visible, setVisible] = useState(false);
   const [busy, setBusy] = useState(false);
   const [lastBackup, setLastBackup] = useState(null);
@@ -85,7 +85,7 @@ export default function BackupButton({ placement = "fixed" } = {}) {
     }
   }
 
-  if (!visible) return null;
+  if (!visible || placement !== "header") return null;
 
   const isHeader = placement === "header";
 
@@ -97,40 +97,41 @@ export default function BackupButton({ placement = "fixed" } = {}) {
         zIndex: 1000,
         left: isHeader ? undefined : 14,
         bottom: isHeader ? undefined : 14,
-        width: isHeader ? "min(290px, 100%)" : "min(330px, calc(100vw - 28px))",
+        width: isHeader ? "min(205px, 100%)" : "min(330px, calc(100vw - 28px))",
         maxWidth: isHeader ? "100%" : undefined,
-        flex: isHeader ? "1 1 250px" : undefined,
-        padding: 14,
+        flex: isHeader ? "0 1 205px" : undefined,
+        padding: isHeader ? 9 : 14,
         border: "1px solid #b99a68",
-        borderRadius: 14,
+        borderRadius: isHeader ? 11 : 14,
         background: "#352638",
         color: "#fff",
         boxShadow: "0 8px 28px rgba(0,0,0,.25)",
         fontFamily: "Arial",
       }}
     >
-      <div style={{ color: "#e6c58c", fontWeight: "bold", marginBottom: 8 }}>
+      <div style={{ color: "#e6c58c", fontWeight: "bold", marginBottom: isHeader ? 4 : 8, fontSize: isHeader ? 12 : undefined, lineHeight: 1.3 }}>
         النسخ الاحتياطي للصالون
       </div>
       <button
         type="button"
+        className={isHeader ? "backup-compact-button" : undefined}
         onClick={createBackup}
         disabled={busy}
         style={{
           width: "100%",
           border: 0,
           borderRadius: 9,
-          padding: "11px 12px",
+          padding: isHeader ? "7px 9px" : "11px 12px",
           background: busy ? "#887b83" : "#a77b42",
           color: "#fff",
           fontWeight: "bold",
-          fontSize: 14,
+          fontSize: isHeader ? 12 : 14,
           cursor: busy ? "wait" : "pointer",
         }}
       >
-        {busy ? "جاري إنشاء النسخة..." : "إنشاء نسخة احتياطية الآن"}
+        {busy ? (isHeader ? "جاري النسخ..." : "جاري إنشاء النسخة...") : (isHeader ? "نسخة احتياطية" : "إنشاء نسخة احتياطية الآن")}
       </button>
-      <div style={{ color: "#e0d2dc", fontSize: 12, marginTop: 9, lineHeight: 1.7 }}>
+      <div style={{ color: "#e0d2dc", fontSize: isHeader ? 10 : 12, marginTop: isHeader ? 4 : 9, lineHeight: 1.4 }}>
         {lastBackup?.created_at
           ? `آخر نسخة: ${new Date(lastBackup.created_at).toLocaleString("ar-EG")}`
           : "لم يتم إنشاء نسخة احتياطية بعد."}
@@ -140,8 +141,8 @@ export default function BackupButton({ placement = "fixed" } = {}) {
           role="status"
           style={{
             color: message.includes("بنجاح") ? "#a8e6b8" : "#ffd0d0",
-            fontSize: 12,
-            marginTop: 7,
+            fontSize: isHeader ? 10 : 12,
+            marginTop: 5,
             lineHeight: 1.6,
           }}
         >

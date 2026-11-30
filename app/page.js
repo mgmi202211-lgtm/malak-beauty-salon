@@ -978,6 +978,14 @@ function Dashboard() {
           .dashboard-link h3 { font-size: 16px !important; }
           .dashboard-link p { font-size: 14px !important; }
         }
+        .dashboard-header .backup-compact-button {
+          flex: 0 0 auto !important;
+          min-height: 34px !important;
+          padding: 6px 9px !important;
+          font-size: 12px !important;
+          line-height: 1.3 !important;
+        }
+
 `}</style>
 
       {/* رأس الصفحة */}
