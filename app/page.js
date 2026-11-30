@@ -1059,6 +1059,8 @@ function Dashboard() {
           >
             تسجيل الخروج
           </button>
+
+          {role === "manager" && <BackupButton placement="header" />}
         </div>
       </header>
 
@@ -1662,7 +1664,7 @@ function Dashboard() {
         </>
       )}
 
-      {role === "manager" && <BackupButton />}
+      
 
       <footer
         style={{
@@ -1686,3 +1688,4 @@ export default function Home() {
     </AuthGuard>
   );
 }
+
