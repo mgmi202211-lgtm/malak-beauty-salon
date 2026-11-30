@@ -841,38 +841,177 @@ function Dashboard() {
           line-height: 1.8;
         }
 
-        .invoice-amount-card {
-          background: linear-gradient(145deg,#fff8fb,#f3e6ee);
-          border: 1px solid #e6d3de;
-          border-radius: 16px;
-          padding: 20px;
-          min-height: 112px;
+        .invoice-empty-state {
+          display: flex;
+          align-items: center;
+          gap: 12px;
+          min-height: 76px;
+          padding: 14px 18px;
+          margin-bottom: 16px;
+          border: 1px dashed #d9bccc;
+          border-radius: 14px;
+          background: #fff8fb;
+          color: #79586d;
         }
 
-        .invoice-net-card {
-          background: linear-gradient(135deg,#fbf1dc,#ead2a7);
-          border: 1px solid #d6b779;
-          border-radius: 16px;
-          padding: 20px;
-          min-height: 112px;
-          box-shadow: inset 0 1px 0 rgba(255,255,255,.65);
-        }
-
-        .invoice-items-table {
-          font-size: 17px;
-          border: 1px solid #ead9e2;
+        .invoice-empty-state span {
+          display: grid;
+          place-items: center;
+          width: 42px;
+          height: 42px;
+          flex: 0 0 42px;
           border-radius: 12px;
-          overflow: hidden;
+          background: #f3e6ee;
+          font-size: 21px;
         }
 
-        .invoice-items-table th {
-          color: #70445f;
-          font-weight: 800;
+        .invoice-empty-state p {
+          margin: 0;
           font-size: 16px;
+          line-height: 1.6;
         }
 
-        .invoice-items-table tbody tr:nth-child(even) { background: #fff9fc; }
-        .invoice-items-table td, .invoice-items-table th { padding: 15px 13px !important; }
+        .invoice-service-list {
+          display: grid;
+          gap: 9px;
+          margin-bottom: 18px;
+        }
+
+        .invoice-service-row {
+          display: grid;
+          grid-template-columns: minmax(0,1fr) auto auto;
+          align-items: center;
+          gap: 14px;
+          padding: 13px 16px;
+          border: 1px solid #eee0e8;
+          border-radius: 14px;
+          background: #fff;
+        }
+
+        .invoice-service-row:nth-child(even) { background: #fff9fc; }
+
+        .invoice-service-name {
+          display: flex;
+          align-items: center;
+          gap: 11px;
+          min-width: 0;
+          color: #422536;
+          font-size: 17px;
+          font-weight: 700;
+        }
+
+        .invoice-service-number {
+          display: grid;
+          place-items: center;
+          width: 32px;
+          height: 32px;
+          flex: 0 0 32px;
+          border-radius: 10px;
+          background: #f4e8ef;
+          color: #70445f;
+          font-size: 14px;
+          font-weight: 800;
+        }
+
+        .invoice-service-price {
+          color: #795324;
+          white-space: nowrap;
+          font-size: 17px;
+        }
+
+        .invoice-remove-button {
+          border: 1px solid #f0d1d8;
+          border-radius: 9px;
+          padding: 7px 12px;
+          background: #fff4f5;
+          color: #a84358;
+          font-size: 14px;
+          font-weight: 700;
+          cursor: pointer;
+        }
+
+        .invoice-summary-grid {
+          display: grid;
+          grid-template-columns: repeat(3,minmax(0,1fr));
+          gap: 12px;
+          margin-top: 16px;
+        }
+
+        .invoice-summary-item {
+          display: flex;
+          flex-direction: column;
+          justify-content: center;
+          gap: 9px;
+          min-width: 0;
+          min-height: 94px;
+          padding: 16px 18px;
+          border: 1px solid #e7d4df;
+          border-radius: 15px;
+          background: linear-gradient(145deg,#fff9fc,#f5eaf0);
+        }
+
+        .invoice-summary-item > span,
+        .invoice-summary-item > label {
+          color: #735267;
+          font-size: 15px;
+          font-weight: 700;
+        }
+
+        .invoice-summary-item > strong {
+          color: #865829;
+          font-size: 22px;
+          line-height: 1.4;
+        }
+
+        .invoice-discount-input {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+        }
+
+        .invoice-discount-input input {
+          width: 100%;
+          min-width: 0;
+          padding: 9px 11px !important;
+          font-size: 17px !important;
+        }
+
+        .invoice-discount-input span {
+          flex: 0 0 auto;
+          color: #735267;
+          font-size: 14px;
+        }
+
+        .invoice-summary-total {
+          border-color: #d6b779;
+          background: linear-gradient(135deg,#fbf1dc,#ead2a7);
+        }
+
+        .invoice-summary-total > strong {
+          color: #2d744e;
+          font-size: 24px;
+        }
+
+        .invoice-payment-row {
+          display: grid;
+          grid-template-columns: 180px minmax(0,1fr);
+          align-items: center;
+          gap: 12px;
+          margin-top: 14px;
+          padding: 14px 16px;
+          border: 1px solid #eee0e8;
+          border-radius: 14px;
+          background: #fff;
+        }
+
+        .invoice-payment-row label {
+          color: #6e4056;
+          font-size: 16px;
+          font-weight: 700;
+        }
+
+        .invoice-payment-row select { min-width: 0; }
+        .invoice-save-button { min-height: 56px !important; font-size: 19px !important; letter-spacing: .2px; box-shadow: 0 5px 15px rgba(184,139,74,.24); }
         .invoice-save-button { min-height: 56px !important; font-size: 19px !important; letter-spacing: .2px; box-shadow: 0 5px 15px rgba(184,139,74,.24); }
 
         .invoice-phone-row {
@@ -896,19 +1035,42 @@ function Dashboard() {
             border-radius: 16px !important;
           }
 
+          .invoice-empty-state {
+            min-height: 66px;
+            padding: 11px 12px;
+          }
+
           .invoice-details-card h3 {
             font-size: 21px !important;
           }
 
-          .invoice-items-table {
-            font-size: 15px;
+          .invoice-summary-grid {
+            grid-template-columns: minmax(0,1fr) !important;
+            gap: 9px;
           }
 
-          .invoice-items-table td,
-          .invoice-items-table th {
-            padding: 11px 8px !important;
-            overflow-wrap: anywhere;
+          .invoice-summary-item {
+            min-height: 76px;
+            padding: 13px 15px;
           }
+
+          .invoice-payment-row {
+            grid-template-columns: minmax(0,1fr) !important;
+            gap: 6px;
+          }
+
+          .invoice-service-row {
+            grid-template-columns: minmax(0,1fr) auto;
+            gap: 8px;
+            padding: 11px 12px;
+          }
+
+          .invoice-service-name {
+            grid-column: 1 / -1;
+          }
+
+          .invoice-service-price { grid-column: 1; }
+          .invoice-remove-button { grid-column: 2; grid-row: 2; }
 
           .dashboard-header {
             padding: 18px !important;
@@ -1470,141 +1632,75 @@ function Dashboard() {
             <h3 style={{ color: "#70445f", margin: "0 0 20px", paddingBottom: "14px", borderBottom: "2px solid #ead9e2" }}>🧾 تفاصيل الفاتورة</h3>
 
             {selectedServices.length === 0 ? (
-              <p style={{ color: "#9a8290", textAlign: "center" }}>
-                لم تتم إضافة خدمات بعد
-              </p>
+              <div className="invoice-empty-state">
+                <span aria-hidden="true">🧾</span>
+                <p>اختاري خدمة بالأعلى لتظهر هنا تفاصيل الفاتورة.</p>
+              </div>
             ) : (
-              <div className="dashboard-table-wrap">
-                <table className="invoice-items-table" style={{ width: "100%", borderCollapse: "collapse", textAlign: "right", minWidth: "0", tableLayout: "fixed" }}>
-                  <thead>
-                    <tr style={{ background: "#f8edf3" }}>
-                      <th style={{ padding: "12px" }}>الخدمة</th>
-                      <th style={{ padding: "12px" }}>السعر</th>
-                      <th style={{ padding: "12px" }}>إزالة</th>
-                    </tr>
-                  </thead>
-
-                  <tbody>
-                    {selectedServices.map((service) => (
-                      <tr key={service.id}>
-                        <td
-                          style={{
-                            padding: "13px 12px",
-                            borderBottom: "1px solid #f0e4ea",
-                          }}
-                        >
-                          {service.service_name}
-                        </td>
-
-                        <td
-                          style={{
-                            padding: "13px 12px",
-                            borderBottom: "1px solid #f0e4ea",
-                            whiteSpace: "nowrap",
-                          }}
-                        >
-                          {money(service.price)}
-                        </td>
-
-                        <td
-                          style={{
-                            padding: "13px 12px",
-                            borderBottom: "1px solid #f0e4ea",
-                          }}
-                        >
-                          <button
-                            type="button"
-                            onClick={() => removeService(service.id)}
-                            style={{
-                              border: "none",
-                              background: "#ffebee",
-                              color: "#b52d45",
-                              borderRadius: "8px",
-                              padding: "7px 11px",
-                              cursor: "pointer",
-                            }}
-                          >
-                            حذف
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+              <div className="invoice-service-list">
+                {selectedServices.map((service, index) => (
+                  <div className="invoice-service-row" key={service.id}>
+                    <div className="invoice-service-name">
+                      <span className="invoice-service-number">{index + 1}</span>
+                      <span>{service.service_name}</span>
+                    </div>
+                    <strong className="invoice-service-price">{money(service.price)}</strong>
+                    <button
+                      type="button"
+                      className="invoice-remove-button"
+                      onClick={() => removeService(service.id)}
+                      aria-label={`حذف خدمة ${service.service_name}`}
+                    >
+                      حذف
+                    </button>
+                  </div>
+                ))}
               </div>
             )}
 
-            {/* ملخص المبالغ */}
-            <div
-              style={{
-                display: "grid",
-                gridTemplateColumns: "1fr 1fr",
-                gap: "14px",
-                marginTop: "18px",
-              }}
-              className="invoice-grid"
-            >
-              <div className="invoice-amount-card">
-                <div style={{ color: "#79445f", fontSize: "16px" }}>
-                  إجمالي الخدمات
+            {/* ملخص الفاتورة */}
+            <div className="invoice-summary-grid">
+              <div className="invoice-summary-item">
+                <span>إجمالي الخدمات</span>
+                <strong>{money(invoiceTotal)}</strong>
+              </div>
+
+              <div className="invoice-summary-item invoice-discount-item">
+                <label htmlFor="invoice-discount">الخصم</label>
+                <div className="invoice-discount-input">
+                  <input
+                    id="invoice-discount"
+                    type="number"
+                    min="0"
+                    max={invoiceTotal}
+                    step="0.01"
+                    value={discountAmount}
+                    onChange={(e) => setDiscountAmount(e.target.value)}
+                    placeholder="0"
+                    aria-label="قيمة الخصم بالجنيه"
+                  />
+                  <span>جنيه</span>
                 </div>
-                <strong
-                  style={{
-                    display: "block",
-                    color: "#8d5d32",
-                    fontSize: "25px",
-                    marginTop: "7px",
-                  }}
-                >
-                  {money(invoiceTotal)}
-                </strong>
               </div>
 
-              <div>
-                <label style={labelStyle}>الخصم (اختياري)</label>
-                <input
-                  style={inputStyle}
-                  type="number"
-                  min="0"
-                  max={invoiceTotal}
-                  step="0.01"
-                  value={discountAmount}
-                  onChange={(e) => setDiscountAmount(e.target.value)}
-                  placeholder="0"
-                />
+              <div className="invoice-summary-item invoice-summary-total">
+                <span>الصافي المطلوب</span>
+                <strong>{money(netInvoiceTotal)}</strong>
               </div>
+            </div>
 
-              <div className="invoice-net-card">
-                <div style={{ color: "#79445f", fontSize: "16px" }}>
-                  صافي الفاتورة بعد الخصم
-                </div>
-                <strong
-                  style={{
-                    display: "block",
-                    color: "#397451",
-                    fontSize: "25px",
-                    marginTop: "7px",
-                  }}
-                >
-                  {money(netInvoiceTotal)}
-                </strong>
-              </div>
-
-              <div style={{ gridColumn: "1 / -1" }}>
-                <label style={labelStyle}>طريقة الدفع</label>
-                <select
-                  style={inputStyle}
-                  value={paymentMethod}
-                  onChange={(event) => setPaymentMethod(event.target.value)}
-                >
-                  <option value="cash">نقدًا (كاش)</option>
-                  <option value="instapay">إنستا باي</option>
-                  <option value="vodafone_cash">فودافون كاش</option>
-                </select>
-                <small style={{ display: "block", color: "#927d89", marginTop: "7px" }}>
-                  سيتم تسجيل صافي الفاتورة كدفعة واحدة بالطريقة المختارة.
-                </small>
-              </div>
+            <div className="invoice-payment-row">
+              <label htmlFor="invoice-payment-method">طريقة الدفع</label>
+              <select
+                id="invoice-payment-method"
+                style={inputStyle}
+                value={paymentMethod}
+                onChange={(event) => setPaymentMethod(event.target.value)}
+              >
+                <option value="cash">نقدًا (كاش)</option>
+                <option value="instapay">إنستا باي</option>
+                <option value="vodafone_cash">فودافون كاش</option>
+              </select>
             </div>
 
           </div>
