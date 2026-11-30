@@ -39,7 +39,7 @@ const inputStyle = {
   borderRadius: "10px",
   background: "#fff",
   color: "#422536",
-  fontSize: "15px",
+  fontSize: "17px",
   outline: "none",
 };
 
@@ -48,7 +48,7 @@ const labelStyle = {
   marginBottom: "8px",
   color: "#6e4056",
   fontWeight: "bold",
-  fontSize: "14px",
+  fontSize: "16px",
 };
 
 function Dashboard() {
@@ -699,6 +699,20 @@ function Dashboard() {
         .dashboard-main {
           width: 100%;
           min-width: 0;
+          font-size: 17px;
+          line-height: 1.75;
+        }
+
+        .dashboard-main h1,
+        .dashboard-main h2,
+        .dashboard-main h3 {
+          line-height: 1.5;
+        }
+
+        .dashboard-main input,
+        .dashboard-main select,
+        .dashboard-main textarea {
+          line-height: 1.6;
         }
 
         .dashboard-main button,
@@ -808,32 +822,57 @@ function Dashboard() {
         }
 
         .invoice-details-card {
-          background: #fff;
+          background: linear-gradient(160deg,#fff 0%,#fffafd 100%);
           color: #422536;
-          border: 1px solid #e6d3de;
-          border-radius: 16px;
-          padding: 20px;
-          box-shadow: 0 5px 18px rgba(0,0,0,.12);
+          border: 1px solid #e2cad7;
+          border-radius: 20px;
+          padding: 24px;
+          box-shadow: 0 10px 28px rgba(74,35,60,.13);
+        }
+
+        .invoice-details-card h3 {
+          font-size: 24px !important;
+          font-weight: 800;
+          line-height: 1.5;
+        }
+
+        .invoice-details-card p {
+          font-size: 17px;
+          line-height: 1.8;
         }
 
         .invoice-amount-card {
-          background: linear-gradient(145deg,#fbf5f8,#f3e6ee);
+          background: linear-gradient(145deg,#fff8fb,#f3e6ee);
           border: 1px solid #e6d3de;
-          border-radius: 13px;
-          padding: 17px;
-          min-height: 94px;
+          border-radius: 16px;
+          padding: 20px;
+          min-height: 112px;
         }
 
         .invoice-net-card {
-          background: linear-gradient(135deg,#f8edda,#ead2a7);
+          background: linear-gradient(135deg,#fbf1dc,#ead2a7);
           border: 1px solid #d6b779;
-          border-radius: 13px;
-          padding: 17px;
-          min-height: 94px;
+          border-radius: 16px;
+          padding: 20px;
+          min-height: 112px;
+          box-shadow: inset 0 1px 0 rgba(255,255,255,.65);
         }
 
-        .invoice-items-table th { color: #70445f; font-weight: 800; }
-        .invoice-items-table td, .invoice-items-table th { padding: 14px 12px !important; }
+        .invoice-items-table {
+          font-size: 17px;
+          border: 1px solid #ead9e2;
+          border-radius: 12px;
+          overflow: hidden;
+        }
+
+        .invoice-items-table th {
+          color: #70445f;
+          font-weight: 800;
+          font-size: 16px;
+        }
+
+        .invoice-items-table tbody tr:nth-child(even) { background: #fff9fc; }
+        .invoice-items-table td, .invoice-items-table th { padding: 15px 13px !important; }
         .invoice-save-button { min-height: 56px !important; font-size: 19px !important; letter-spacing: .2px; box-shadow: 0 5px 15px rgba(184,139,74,.24); }
 
         .invoice-phone-row {
@@ -850,6 +889,25 @@ function Dashboard() {
         @media (max-width: 600px) {
           .dashboard-main {
             padding: 12px !important;
+          }
+
+          .invoice-details-card {
+            padding: 17px !important;
+            border-radius: 16px !important;
+          }
+
+          .invoice-details-card h3 {
+            font-size: 21px !important;
+          }
+
+          .invoice-items-table {
+            font-size: 15px;
+          }
+
+          .invoice-items-table td,
+          .invoice-items-table th {
+            padding: 11px 8px !important;
+            overflow-wrap: anywhere;
           }
 
           .dashboard-header {
@@ -1409,7 +1467,7 @@ function Dashboard() {
 
           {/* تفاصيل الفاتورة */}
           <div className="invoice-details-card">
-            <h3 style={{ color: "#70445f", margin: "0 0 16px", paddingBottom: "12px", borderBottom: "1px solid #ead9e2" }}>🧾 تفاصيل الفاتورة</h3>
+            <h3 style={{ color: "#70445f", margin: "0 0 20px", paddingBottom: "14px", borderBottom: "2px solid #ead9e2" }}>🧾 تفاصيل الفاتورة</h3>
 
             {selectedServices.length === 0 ? (
               <p style={{ color: "#9a8290", textAlign: "center" }}>
@@ -1417,7 +1475,7 @@ function Dashboard() {
               </p>
             ) : (
               <div className="dashboard-table-wrap">
-                <table className="invoice-items-table" style={{ width: "100%", borderCollapse: "collapse", textAlign: "right", minWidth: "350px" }}>
+                <table className="invoice-items-table" style={{ width: "100%", borderCollapse: "collapse", textAlign: "right", minWidth: "0", tableLayout: "fixed" }}>
                   <thead>
                     <tr style={{ background: "#f8edf3" }}>
                       <th style={{ padding: "12px" }}>الخدمة</th>
@@ -1487,14 +1545,14 @@ function Dashboard() {
               className="invoice-grid"
             >
               <div className="invoice-amount-card">
-                <div style={{ color: "#79445f", fontSize: "14px" }}>
+                <div style={{ color: "#79445f", fontSize: "16px" }}>
                   إجمالي الخدمات
                 </div>
                 <strong
                   style={{
                     display: "block",
                     color: "#8d5d32",
-                    fontSize: "21px",
+                    fontSize: "25px",
                     marginTop: "7px",
                   }}
                 >
@@ -1517,14 +1575,14 @@ function Dashboard() {
               </div>
 
               <div className="invoice-net-card">
-                <div style={{ color: "#79445f", fontSize: "14px" }}>
+                <div style={{ color: "#79445f", fontSize: "16px" }}>
                   صافي الفاتورة بعد الخصم
                 </div>
                 <strong
                   style={{
                     display: "block",
                     color: "#397451",
-                    fontSize: "21px",
+                    fontSize: "25px",
                     marginTop: "7px",
                   }}
                 >
