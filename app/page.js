@@ -73,6 +73,7 @@ function Dashboard() {
   const customerPhoneRef = useRef("");
   const [customerFound, setCustomerFound] = useState(null);
   const [customerMessage, setCustomerMessage] = useState("");
+  const [customerMatches, setCustomerMatches] = useState([]);
   const [selectedServices, setSelectedServices] = useState([]);
   const [serviceToAdd, setServiceToAdd] = useState("");
   const [serviceSearch, setServiceSearch] = useState("");
@@ -318,6 +319,35 @@ function Dashboard() {
     }
   }
 
+  // البحث بالاسم وعرض العميلات المطابقات مع أرقامهن إن وجدت
+  useEffect(() => {
+    const query = customerName.trim();
+    if (customerFound || query.length < 2) {
+      setCustomerMatches([]);
+      return;
+    }
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      const { data, error } = await supabase
+        .from("customers")
+        .select("id, full_name, phone")
+        .ilike("full_name", `%${query}%`)
+        .limit(8);
+      if (!cancelled && !error) setCustomerMatches(data || []);
+    }, 250);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [customerName, customerFound]);
+
+  function selectCustomerByName(customer) {
+    setCustomerFound(customer);
+    setCustomerName(customer.full_name || "");
+    const phone = normalizePhone(customer.phone || "");
+    customerPhoneRef.current = phone;
+    setCustomerPhone(phone);
+    setCustomerMatches([]);
+    setCustomerMessage(phone ? "تم العثور على العميلة ورقم هاتفها." : "تم العثور على العميلة بدون رقم هاتف.");
+  }
+
   // البحث التلقائي بعد إدخال رقم الهاتف
   useEffect(() => {
     const phone = normalizePhone(customerPhone);
@@ -398,6 +428,7 @@ function Dashboard() {
     customerPhoneRef.current = "";
     setCustomerFound(null);
     setCustomerMessage("");
+    setCustomerMatches([]);
     setSelectedServices([]);
     setServiceToAdd("");
     setServiceSearch("");
@@ -422,12 +453,12 @@ function Dashboard() {
     const discount = Number(discountAmount || 0);
     const netTotal = invoiceTotal - discount;
 
-    if (!phone) {
-      setFormError("اكتبي رقم هاتف العميلة");
+    if (!name) {
+      setFormError("اكتبي اسم العميلة");
       return;
     }
 
-    if (phone.length !== 11) {
+    if (phone && phone.length !== 11) {
       setFormError("رقم الهاتف يجب أن يتكون من 11 رقمًا");
       return;
     }
@@ -452,29 +483,37 @@ function Dashboard() {
 
       let customer = customerFound;
 
-      const { data: existingCustomers, error: searchError } =
-        await supabase
+      let existingCustomers = null;
+      if (phone) {
+        const result = await supabase
           .from("customers")
           .select("*")
           .eq("phone", phone)
-          .limit(2);
-
-      if (searchError) throw searchError;
+          .limit(1);
+        if (result.error) throw result.error;
+        existingCustomers = result.data;
+      } else if (customerFound?.id) {
+        existingCustomers = [customerFound];
+      } else {
+        const result = await supabase
+          .from("customers")
+          .select("*")
+          .ilike("full_name", name)
+          .is("phone", null)
+          .limit(1);
+        if (result.error) throw result.error;
+        existingCustomers = result.data;
+      }
 
       if (existingCustomers && existingCustomers.length > 0) {
         customer = existingCustomers[0];
       } else {
-        if (!name) {
-          setFormError("اكتبي اسم العميلة الجديدة");
-          return;
-        }
-
         const { data: newCustomer, error: customerError } =
           await supabase
             .from("customers")
             .insert({
               full_name: name,
-              phone: phone,
+              phone: phone || null,
             })
             .select()
             .single();
@@ -1199,10 +1238,29 @@ function Dashboard() {
               <input
                 style={inputStyle}
                 value={customerName}
-                onChange={(e) => setCustomerName(e.target.value)}
-                placeholder="اسم العميلة بالكامل"
+                onChange={(e) => {
+                  setCustomerName(e.target.value);
+                  setCustomerFound(null);
+                  setFormError("");
+                  setFormMessage("");
+                }}
+                placeholder="ابحثي بالاسم أو اكتبي اسم عميلة جديدة"
                 required
               />
+              {customerMatches.length > 0 && (
+                <div style={{ marginTop: 6, border: "1px solid #e7cfda", borderRadius: 10, background: "#fff", overflow: "hidden" }}>
+                  {customerMatches.map((customer) => (
+                    <button
+                      key={customer.id}
+                      type="button"
+                      onClick={() => selectCustomerByName(customer)}
+                      style={{ display: "block", width: "100%", padding: "10px 12px", border: 0, borderBottom: "1px solid #f0e4ea", background: "#fff", color: "#422536", textAlign: "right", cursor: "pointer" }}
+                    >
+                      {customer.full_name} — {customer.phone || "بدون رقم هاتف"}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
 
             <div>
