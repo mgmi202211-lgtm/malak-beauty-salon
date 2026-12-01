@@ -11,7 +11,7 @@ This change set corrects the booking-to-cash and booking-to-revenue flow without
 3. A caller-generated UUID is stored in `booking_invoice_requests`; retrying the same request returns the original booking instead of creating a second invoice/payment.
 4. The RPC compares the displayed subtotal with current database prices and rejects stale prices; it returns the database-calculated net total so the receipt message cannot display a stale browser-side total.
 5. Manager edits route through `manager_update_booking`. Changes that would make the invoice total disagree with collected payments are rejected.
-6. Revenue is recognized immediately when the homepage invoice is created, using the Cairo invoice date; later edits update the same revenue row and preserve its original recognition date. No completed-booking action is required.
+6. Revenue is recognized immediately when the homepage invoice is created, using the Cairo invoice date; later edits update the same revenue row and preserve its original recognition date. The booking workflow uses pending/cancelled only; no completed status or action is required.
 7. An invoice with a payment or recognized revenue cannot be cancelled until a refund/credit-note settlement process exists.
 8. A booking with payments or recognized revenue cannot be hard-deleted. This preserves the financial audit trail.
 9. Accounting's outstanding balance now means actual unpaid balance (net invoice less collected payments), not the full value of every unfinished booking.
@@ -40,6 +40,7 @@ Do not run this script against production as part of this PR. The Supabase proje
 - Two concurrent requests with the same UUID: at most one transaction commits; retry returns the committed invoice.
 
 ### Revenue and edits
+- New workflow booking statuses are pending/cancelled; legacy completed records are normalized to pending when edited.
 - New invoice: one revenue row is created in the same transaction as the booking and payment.
 - Repeated save retry with the same request UUID: no duplicate invoice, payment, or revenue.
 - Editing an invoice updates the same revenue row and preserves its original invoice date; net-total changes that disagree with recorded collections are rejected.
