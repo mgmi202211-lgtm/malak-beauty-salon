@@ -1,0 +1,58 @@
+# Accounting ledger consistency fixes
+
+Branch: `fix/accounting-ledger-consistency`
+
+## Scope
+
+This change set corrects the booking-to-cash and booking-to-revenue flow without rewriting historical financial records.
+
+1. Invoice creation and the first payment are now one PostgreSQL transaction through `create_booking_invoice`.
+2. The RPC calculates service prices from the database, validates the allowed payment methods, reuses a customer by phone, and creates a payment only once.
+3. A caller-generated UUID is stored in `booking_invoice_requests`; retrying the same request returns the original booking instead of creating a second invoice/payment.
+4. The RPC returns the database-calculated net total so the receipt message cannot display a stale browser-side total.
+5. Manager edits route through `manager_update_booking`. Changes that would make the invoice total disagree with collected payments are rejected.
+6. Revenue is recognized only when the booking becomes completed. The first recognition date uses the Cairo business date; later edits preserve that original revenue date.
+7. A paid booking cannot be cancelled until a refund/settlement process exists.
+8. A booking with payments or recognized revenue cannot be hard-deleted. This preserves the financial audit trail.
+9. Accounting's outstanding balance now means actual unpaid balance (net invoice less collected payments), not the full value of every unfinished booking.
+10. Discount reporting is aligned with completed bookings whose revenue was recognized in the selected period.
+
+## Database application prerequisite
+
+The SQL is provided as an additive review script at `supabase/accounting-ledger-consistency.sql`. It is **not** an automatically applied migration.
+
+Before deploying the app code:
+- Confirm the connected Supabase project and inspect its live table/function definitions.
+- Review the SQL against that exact schema.
+- Apply the SQL to a non-production test project first.
+- Run the checks below and verify permissions/RLS.
+- Only then schedule a production migration with an approved backup and rollback plan.
+
+Do not run this script against production as part of this PR. The Supabase project connection was not available during this implementation, so the live schema and SQL execution could not be verified here.
+
+## Required verification
+
+### Invoice atomicity and idempotency
+- Valid invoice: one booking, its service rows, one payment (when net total > 0), and one request-key row.
+- Same request UUID retried: returns the same booking ID and net total; no second booking/payment.
+- Invalid payment method, invalid phone, empty/duplicate service list, inactive service, or discount above subtotal: entire transaction fails with no partial customer/booking/payment writes.
+- Two concurrent requests with the same UUID: at most one transaction commits; retry returns the committed invoice.
+
+### Revenue and edits
+- Pending booking: no revenue row.
+- Pending to completed with collected total equal to net invoice: exactly one revenue row.
+- Repeated completed edit: same revenue row and original revenue date; amount updates only if payment total remains equal.
+- Edit that changes net total away from collected total: rejected.
+- Completed to pending/cancelled: rejected.
+- Paid booking cancellation: rejected until refund/settlement is implemented.
+- Delete booking with payment/revenue: rejected; unpaid pending booking may be deleted.
+
+### Reports
+- Outstanding balance equals sum of positive net invoice minus collected payment amounts, excluding cancelled bookings.
+- Revenue reports use `booking_revenues.revenue_date`.
+- Payment reports use `booking_payments.payment_date`.
+- Discount totals include only bookings whose revenue is recognized in the selected reporting period.
+
+## Known accounting limitation
+
+The application currently has a cash-receipt register and a recognized-revenue register, not a full double-entry general ledger. There is no refund/credit-note workflow or account-level cash/bank reconciliation yet. Those should be added before describing the system as a complete accounting ledger.
