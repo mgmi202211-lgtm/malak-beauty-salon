@@ -22,14 +22,20 @@ This change set corrects the booking-to-cash and booking-to-revenue flow without
 
 The SQL is provided as an additive review script at `supabase/accounting-ledger-consistency.sql`. It is **not** an automatically applied migration.
 
-Before deploying the app code:
-- Confirm the connected Supabase project and inspect its live table/function definitions.
-- Review the SQL against that exact schema.
-- Apply the SQL to a non-production test project first.
-- Run the checks below and verify permissions/RLS.
+Read-only schema review was completed against the connected **Malak Beauty Salon** Supabase project on 2026-12-01:
+- The live schema contains the expected booking, service-line, payment, and revenue columns.
+- `booking_revenues.booking_id` is unique, so the RPC can maintain exactly one revenue row per invoice.
+- The live payment-method constraint matches `cash`, `instapay`, and `vodafone_cash`.
+- The customer phone unique constraint exists, matching the RPC's `ON CONFLICT (phone)` behavior.
+- The live revenue-sync triggers currently delete revenue for non-completed bookings. The new invoice RPC deliberately inserts the revenue row **after** inserting the booking and service lines, so those legacy triggers do not immediately remove the new invoice's revenue row. Manager edits upsert revenue after their booking/service updates for the same reason.
+- The dashboard's “إيراد اليوم” reads `booking_revenues` filtered by `revenue_date`, which is why the missing revenue row made the card display zero.
+
+This was a read-only schema inspection only. The SQL has **not** been applied and no production rows have been changed. Before deploying the app code:
+- Create/obtain a non-production Supabase test branch (requires cost approval if Supabase quotes a charge).
+- Apply the script there and run the checks below, including RLS/authorization.
 - Only then schedule a production migration with an approved backup and rollback plan.
 
-Do not run this script against production as part of this PR. The Supabase project connection was not available during this implementation, so the live schema and SQL execution could not be verified here.
+Do not run this script against production as part of this PR.
 
 ## Required verification
 
