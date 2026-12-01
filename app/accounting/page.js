@@ -68,7 +68,7 @@ function AccountingContent() {
       supabase
         .from("bookings")
         .select(
-          "id, service_id, booking_date, booking_time, status, discount_amount"
+          "id, customer_id, service_id, booking_date, booking_time, status, discount_amount, notes"
         )
         .order("booking_date", { ascending: false }),
 
@@ -330,41 +330,41 @@ function AccountingContent() {
     setMessage("");
 
     const discount = Number(discountDrafts[booking.id]);
-
     if (booking.status === "completed" || booking.status === "cancelled") {
       setMessage("لا يمكن تعديل خصم حجز مكتمل أو ملغي.");
       return;
     }
-
     if (!Number.isFinite(discount) || discount < 0) {
       setMessage("قيمة الخصم غير صحيحة");
       return;
     }
 
     const total = getBookingTotal(booking);
-
     if (discount > total) {
       setMessage("الخصم لا يمكن أن يكون أكبر من إجمالي الحجز");
       return;
     }
 
-    const alreadyPaid = getBookingPaid(booking.id);
-    const newNet = total - discount;
-
-    if (alreadyPaid > newNet) {
-      setMessage(
-        "لا يمكن زيادة الخصم؛ لأن المبلغ المدفوع بالفعل أكبر من صافي الفاتورة الجديد"
-      );
+    const serviceLines = getBookingServiceItems(booking).map((item) => ({
+      service_id: Number(item.service_id),
+      price: Number(item.price || 0),
+    }));
+    if (!booking.customer_id || !serviceLines.length) {
+      setMessage("بيانات الحجز غير مكتملة؛ لم يتم تعديل الخصم.");
       return;
     }
 
     setSavingDiscount(true);
-
-    const { error } = await supabase
-      .from("bookings")
-      .update({ discount_amount: discount })
-      .eq("id", booking.id);
-
+    const { error } = await supabase.rpc("manager_update_booking", {
+      p_booking_id: Number(booking.id),
+      p_customer_id: Number(booking.customer_id),
+      p_booking_date: booking.booking_date,
+      p_booking_time: booking.booking_time,
+      p_status: booking.status || "pending",
+      p_notes: booking.notes || "",
+      p_discount_amount: discount,
+      p_service_lines: serviceLines,
+    });
     setSavingDiscount(false);
 
     if (error) {
@@ -372,7 +372,7 @@ function AccountingContent() {
       return;
     }
 
-    setMessage("تم حفظ الخصم بنجاح");
+    setMessage("تم حفظ الخصم مع مراجعة تطابق الفاتورة والتحصيل.");
     await loadExpenses();
   }
 
