@@ -201,7 +201,10 @@ begin
   if coalesce(p_discount_amount, 0) < 0 then
     raise exception 'قيمة الخصم لا يمكن أن تكون سالبة.';
   end if;
-  if p_service_lines is null or jsonb_typeof(p_service_lines) is distinct from 'array' or jsonb_array_length(p_service_lines) = 0 then
+  if p_service_lines is null or jsonb_typeof(p_service_lines) is distinct from 'array' then
+    raise exception 'قائمة الخدمات أو الأسعار غير صحيحة.';
+  end if;
+  if jsonb_array_length(p_service_lines) = 0 then
     raise exception 'يجب اختيار خدمة واحدة على الأقل.';
   end if;
   if exists (
@@ -259,6 +262,10 @@ begin
 
   select coalesce(sum(bp.amount),0) into v_paid_total
   from public.booking_payments bp where bp.booking_id = p_booking_id;
+
+  if p_status = 'cancelled' and v_paid_total > 0 then
+    raise exception 'لا يمكن إلغاء حجز تم تحصيله قبل تسجيل رد المبلغ أو تسويته.';
+  end if;
 
   if v_net_total is distinct from v_old_net
      and (v_paid_total > 0 or v_old_status = 'completed')
