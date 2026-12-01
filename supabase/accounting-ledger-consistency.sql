@@ -12,6 +12,15 @@ create table if not exists public.booking_invoice_requests (
 alter table public.booking_invoice_requests enable row level security;
 revoke all on table public.booking_invoice_requests from public, anon, authenticated;
 
+-- Financial rows are writable only through the checked, transactional RPCs below.
+-- Keep existing SELECT grants/policies intact.
+revoke insert, update, delete on table
+  public.bookings,
+  public.booking_services,
+  public.booking_payments,
+  public.booking_revenues
+from public, anon, authenticated;
+
 create or replace function public.create_booking_invoice(
   p_request_id uuid,
   p_customer_name text,
@@ -147,7 +156,7 @@ begin
     v_customer_id,
     (select x.value::bigint from jsonb_array_elements_text(p_service_ids) with ordinality x(value, ord) order by x.ord limit 1),
     coalesce(p_booking_date, (timezone('Africa/Cairo', now()))::date),
-    coalesce(p_booking_time, localtime),
+    coalesce(p_booking_time, (timezone('Africa/Cairo', now()))::time),
     'pending',
     coalesce(p_notes, ''),
     v_discount
