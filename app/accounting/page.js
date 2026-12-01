@@ -233,10 +233,6 @@ function AccountingContent() {
 
   const netProfit = totalRevenue - totalExpenses;
 
-  const completedBookings = bookings.filter(
-    (booking) => booking.status === "completed"
-  );
-
   const reportStart =
     reportPeriod === "daily"
       ? reportDate
@@ -258,7 +254,7 @@ function AccountingContent() {
       item.expense_date <= reportEnd
   );
 
-  // الإيرادات تُحسب حسب تاريخ اعتماد اكتمال الخدمة
+  // الإيرادات تُحسب حسب تاريخ إنشاء الفاتورة وتسجيلها محاسبيًا
   const reportRevenues = revenues.filter(
     (item) =>
       item.revenue_date >= reportStart &&
@@ -275,7 +271,7 @@ function AccountingContent() {
     0
   );
 
-  // الخصومات المعروضة تخص الخدمات المكتملة التي اعتُمد إيرادها داخل الفترة نفسها.
+  // الخصومات المعروضة تخص الفواتير التي سُجل إيرادها داخل الفترة نفسها.
   const reportRevenueBookingIds = new Set(
     reportRevenues.map((revenue) => String(revenue.booking_id))
   );
@@ -335,8 +331,8 @@ function AccountingContent() {
     setMessage("");
 
     const discount = Number(discountDrafts[booking.id]);
-    if (booking.status === "completed" || booking.status === "cancelled") {
-      setMessage("لا يمكن تعديل خصم حجز مكتمل أو ملغي.");
+    if (booking.status === "cancelled") {
+      setMessage("لا يمكن تعديل خصم فاتورة ملغاة.");
       return;
     }
     if (!Number.isFinite(discount) || discount < 0) {
@@ -501,7 +497,7 @@ function AccountingContent() {
         }}
       >
         <div style={{ ...cardStyle, borderTop: "5px solid #bd8b35" }}>
-          <div style={{ color: "#8b6a2d" }}>إجمالي الإيرادات المعتمدة</div>
+          <div style={{ color: "#8b6a2d" }}>إجمالي الإيرادات المسجلة</div>
           <h2 style={{ color: "#9b7025", marginBottom: 0 }}>
             {formatMoney(totalRevenue)}
           </h2>
@@ -534,9 +530,9 @@ function AccountingContent() {
         </div>
 
         <div style={{ ...cardStyle, borderTop: "5px solid #548b70" }}>
-          <div style={{ color: "#397451" }}>الحجوزات المكتملة</div>
+          <div style={{ color: "#397451" }}>عدد الفواتير</div>
           <h2 style={{ color: "#397451", marginBottom: 0 }}>
-            {completedBookings.length}
+            {bookings.length}
           </h2>
         </div>
       </section>
@@ -687,19 +683,19 @@ function AccountingContent() {
           }}
         >
           <div style={{ ...cardStyle, background: "#fffaf0", borderTop: "4px solid #bd8b35" }}>
-            <div style={{ color: "#98702d", fontWeight: 700 }}>الإيرادات المعتمدة</div>
+            <div style={{ color: "#98702d", fontWeight: 700 }}>إيرادات الفواتير</div>
             <h2 style={{ color: "#98702d", margin: "10px 0 0", fontSize: "23px" }}>
               {formatMoney(reportTotalRevenue)}
             </h2>
           </div>
 
           <div style={{ ...cardStyle, background: "#fff5f8", borderTop: "4px solid #c46b91" }}>
-            <div style={{ color: "#a34770", fontWeight: 700 }}>خصومات الخدمات المكتملة</div>
+            <div style={{ color: "#a34770", fontWeight: 700 }}>إجمالي خصومات الفواتير</div>
             <h2 style={{ color: "#a34770", margin: "10px 0 0", fontSize: "23px" }}>
               {formatMoney(reportTotalDiscounts)}
             </h2>
             <div style={{ color: "#806b77", fontSize: "12px", marginTop: "6px" }}>
-              على {reportBookings.length.toLocaleString("ar-EG")} حجز مكتمل خلال الفترة
+              على {reportBookings.length.toLocaleString("ar-EG")} فاتورة خلال الفترة
             </div>
           </div>
 
@@ -725,7 +721,7 @@ function AccountingContent() {
         </div>
 
         <p style={{ marginBottom: 0, color: "#806b77", lineHeight: 1.9 }}>
-          عدد الخدمات المكتملة: {reportRevenues.length.toLocaleString("ar-EG")} — عدد الحجوزات: {reportBookings.length.toLocaleString("ar-EG")}
+          عدد الفواتير المسجلة: {reportRevenues.length.toLocaleString("ar-EG")} — عدد الحجوزات: {reportBookings.length.toLocaleString("ar-EG")}
         </p>
 
         <div className="payment-report" style={{ marginTop: "30px", padding: "24px", borderRadius: "20px", background: "linear-gradient(145deg, #fff8fb 0%, #fff 70%)", border: "1px solid #f0d9e4" }}>
@@ -796,7 +792,7 @@ function AccountingContent() {
             </table>
           </div>
           <p style={{ color: "#806b77", fontSize: "13px", lineHeight: 1.9, margin: "14px 2px 0" }}>
-            * التقرير مبني على تاريخ التحصيل الفعلي، وقد يختلف عن الإيرادات التي يتم اعتمادها عند اكتمال الخدمة.
+            * الإيراد يُسجل بتاريخ إنشاء الفاتورة، بينما المقبوضات تُعرض بتاريخ التحصيل الفعلي.
           </p>
         </div>
       </section>
