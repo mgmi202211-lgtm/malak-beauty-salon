@@ -19,6 +19,8 @@ function BookingsContent() {
   const [draft, setDraft] = useState(null);
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(null);
+  const [onlineRequests, setOnlineRequests] = useState([]);
+  const [requestAction, setRequestAction] = useState(null);
 
   async function load() {
     const [c, s, b, l] = await Promise.all([
@@ -27,11 +29,31 @@ function BookingsContent() {
       supabase.from("bookings").select("*").order("booking_date", { ascending: false }).order("booking_time", { ascending: false }),
       supabase.from("booking_services").select("*")
     ]);
-    const error = c.error || s.error || b.error || l.error;
+    const requests = await supabase.from("public_booking_requests").select("*").order("created_at", { ascending: false });
+    const error = c.error || s.error || b.error || l.error || requests.error;
     if (error) return setMessage("خطأ في تحميل البيانات: " + error.message);
     setCustomers(c.data || []); setServices(s.data || []); setBookings(b.data || []); setLines(l.data || []);
+    setOnlineRequests(requests.data || []);
   }
   useEffect(() => { load(); }, []);
+
+  async function updateOnlineRequest(id, status) {
+    if (!manager || requestAction) return;
+    setRequestAction(id);
+    setMessage("");
+    const { data, error } = await supabase
+      .from("public_booking_requests")
+      .update({ status, reviewed_at: new Date().toISOString() })
+      .eq("id", id)
+      .eq("status", "pending")
+      .select("id")
+      .maybeSingle();
+    setRequestAction(null);
+    if (error) return setMessage("تعذر تحديث طلب الحجز الإلكتروني: " + error.message);
+    if (!data) return setMessage("الطلب تم التعامل معه بالفعل. حدّثي الصفحة.");
+    setMessage(status === "accepted" ? "تم تأكيد التواصل مع صاحبة الطلب. سجّلي الحجز كفاتورة من الاستقبال عند حضور العميلة." : "تم رفض طلب الحجز.");
+    await load();
+  }
 
   const statusOf = b => !b.status || b.status === "confirmed" ? "pending" : b.status;
   const customerOf = b => customers.find(c => String(c.id) === String(b.customer_id));
@@ -96,6 +118,36 @@ function BookingsContent() {
       <p style={{ margin: 0, color: "#f5eaf0" }}>كل الحجوزات في سجل واحد بكامل بيانات العميلة والخدمات والمواعيد.</p>
     </header>
     {message && <div role="status" style={{ padding: 13, background: "#fff4f7", color: "#70445f", border: "1px solid #ead2dd", borderRadius: 9, margin: "14px 0" }}>{message}</div>}
+    {manager && <section style={{ background: "white", border: "1px solid #eadde4", borderRadius: 14, padding: 16, marginTop: 18 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+        <div><h2 style={{ margin: 0, color: "#70445f", fontSize: 21 }}>طلبات الحجز من الموقع الإلكتروني</h2><p style={{ margin: "6px 0", color: "#76596b" }}>طلبات العميلات الواردة من صفحة الحجز المستقلة — لا تُسجل كإيراد أو فاتورة تلقائيًا.</p></div>
+        <strong style={{ color: "#70445f" }}>طلبات جديدة: {onlineRequests.filter(x => x.status === "pending").length}</strong>
+      </div>
+      {!onlineRequests.length ? <div style={{ textAlign: "center", padding: 24, color: "#806b78" }}>لا توجد طلبات حجز إلكترونية حتى الآن.</div> :
+      <div style={{ display: "grid", gap: 12, marginTop: 12 }}>
+        {onlineRequests.map(request => {
+          const requestServices = (Array.isArray(request.service_ids) ? request.service_ids : []).map(id => services.find(x => String(x.id) === String(id))?.service_name || ("خدمة رقم " + id));
+          const statusLabel = request.status === "pending" ? "جديد" : request.status === "accepted" ? "تم التواصل والتأكيد" : "مرفوض";
+          return <article key={request.id} style={{ border: "1px solid #eadde4", borderRadius: 12, padding: 14, background: request.status === "pending" ? "#fffafc" : "#faf8f9" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+              <strong style={{ color: "#70445f" }}>طلب #{request.id} — {request.customer_name}</strong>
+              <span style={{ fontSize: 13, fontWeight: 700, color: request.status === "pending" ? "#9a6424" : "#76596b" }}>{statusLabel}</span>
+            </div>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))", gap: 8, marginTop: 10, color: "#56364b", fontSize: 14 }}>
+              <div>الهاتف: <b dir="ltr">{request.phone}</b></div>
+              <div>الموعد المطلوب: <b>{request.requested_date} — {String(request.requested_time || "").slice(0,5)}</b></div>
+              <div>الخدمات: <b>{requestServices.join("، ") || "غير محدد"}</b></div>
+            </div>
+            {request.notes && <p style={{ margin: "9px 0 0", color: "#76596b" }}>ملاحظات العميلة: {request.notes}</p>}
+            <small style={{ display: "block", color: "#8a7580", marginTop: 8 }}>وصل الطلب: {new Date(request.created_at).toLocaleString("ar-EG")}</small>
+            {request.status === "pending" && <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 12 }}>
+              <button type="button" disabled={requestAction === request.id} onClick={() => updateOnlineRequest(request.id, "accepted")} style={{ border: 0, borderRadius: 8, padding: "9px 14px", color: "white", background: "#527b62", cursor: "pointer", fontWeight: 700 }}>{requestAction === request.id ? "جارٍ الحفظ..." : "تأكيد التواصل"}</button>
+              <button type="button" disabled={requestAction === request.id} onClick={() => updateOnlineRequest(request.id, "rejected")} style={{ border: 0, borderRadius: 8, padding: "9px 14px", color: "white", background: "#a83245", cursor: "pointer", fontWeight: 700 }}>رفض الطلب</button>
+            </div>}
+          </article>;
+        })}
+      </div>}
+    </section>}
     <section style={{ background: "white", border: "1px solid #eadde4", borderRadius: 14, padding: 16, marginTop: 18 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap", marginBottom: 14 }}>
         <div><h2 style={{ margin: 0, fontSize: 21, color: "#70445f" }}>كل الحجوزات</h2><p style={{ margin: "6px 0 0", color: "#76596b" }}>عدد النتائج: {visible.length}</p></div>
