@@ -217,7 +217,7 @@ function Dashboard() {
           0
         );
 
-      // الإيراد يُعتمد مرة واحدة عند اكتمال الخدمة
+      // الإيراد يُسجل مرة واحدة عند إنشاء الفاتورة
       const todayRevenue = revenues
         .filter((revenue) => revenue.revenue_date === today)
         .reduce(
@@ -487,7 +487,7 @@ function Dashboard() {
         `تم حفظ الفاتورة بنجاح — رقم الحجز: ${newBookingId}. ` +
         `صافي الفاتورة: ${money(netTotal)}. ` +
         `طريقة الدفع: ${paymentMethod === "cash" ? "كاش" : paymentMethod === "instapay" ? "إنستا باي" : "فودافون كاش"}. ` +
-        "تم تسجيل التحصيل مرة واحدة، وسيتم اعتماد الإيراد عند اكتمال الخدمة."
+        "تم تسجيل التحصيل مرة واحدة، وتم تسجيل الإيراد مباشرةً بتاريخ الفاتورة."
       );
 
       resetInvoiceForm();
