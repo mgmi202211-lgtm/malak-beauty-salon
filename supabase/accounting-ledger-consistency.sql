@@ -65,7 +65,7 @@ begin
   if v_phone is not null and v_phone !~ '^[0-9]{11}$' then
     raise exception 'رقم الهاتف يجب أن يتكون من 11 رقمًا.';
   end if;
-  if p_payment_method not in ('cash', 'instapay', 'vodafone_cash') then
+  if p_payment_method is null or p_payment_method not in ('cash', 'instapay', 'vodafone_cash') then
     raise exception 'طريقة الدفع غير معتمدة.';
   end if;
   if v_discount < 0 then
@@ -130,7 +130,7 @@ begin
   select
     v_customer_id,
     (select x.value::bigint from jsonb_array_elements_text(p_service_ids) with ordinality x(value, ord) order by x.ord limit 1),
-    coalesce(p_booking_date, current_date),
+    coalesce(p_booking_date, (timezone('Africa/Cairo', now()))::date),
     coalesce(p_booking_time, localtime),
     'pending',
     coalesce(p_notes, ''),
@@ -147,7 +147,7 @@ begin
     insert into public.booking_payments (
       booking_id, amount, payment_method, payment_date, notes
     ) values (
-      v_booking_id, v_net_total, p_payment_method, current_date, 'تحصيل الفاتورة عند إنشائها'
+      v_booking_id, v_net_total, p_payment_method, (timezone('Africa/Cairo', now()))::date, 'تحصيل الفاتورة عند إنشائها'
     );
   end if;
 
@@ -185,13 +185,13 @@ begin
   if not private.is_manager() then
     raise exception 'هذه العملية متاحة للمدير فقط.';
   end if;
-  if p_status not in ('pending','completed','cancelled') then
+  if p_status is null or p_status not in ('pending','completed','cancelled') then
     raise exception 'حالة الحجز غير صحيحة.';
   end if;
   if coalesce(p_discount_amount, 0) < 0 then
     raise exception 'قيمة الخصم لا يمكن أن تكون سالبة.';
   end if;
-  if jsonb_typeof(p_service_lines) <> 'array' or jsonb_array_length(p_service_lines) = 0 then
+  if p_service_lines is null or jsonb_typeof(p_service_lines) is distinct from 'array' or jsonb_array_length(p_service_lines) = 0 then
     raise exception 'يجب اختيار خدمة واحدة على الأقل.';
   end if;
   if exists (
@@ -283,7 +283,7 @@ begin
     where br.booking_id = p_booking_id;
 
     insert into public.booking_revenues (booking_id, amount, revenue_date)
-    values (p_booking_id, v_net_total, coalesce(v_revenue_date, current_date))
+    values (p_booking_id, v_net_total, coalesce(v_revenue_date, (timezone('Africa/Cairo', now()))::date))
     on conflict (booking_id) do update
       set amount = excluded.amount;
   else
