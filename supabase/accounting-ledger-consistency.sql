@@ -211,14 +211,13 @@ declare
   v_net_total numeric(12,2);
   v_old_net numeric(12,2);
   v_paid_total numeric(12,2);
-  v_old_status text;
   v_revenue_date date;
   v_service_count integer;
 begin
   if not private.is_manager() then
     raise exception 'هذه العملية متاحة للمدير فقط.';
   end if;
-  if p_status is null or p_status not in ('pending','completed','cancelled') then
+  if p_status is null or p_status not in ('pending','cancelled') then
     raise exception 'حالة الحجز غير صحيحة.';
   end if;
   if coalesce(p_discount_amount, 0) < 0 then
@@ -245,8 +244,8 @@ begin
     raise exception 'العميلة المحددة غير موجودة.';
   end if;
 
-  select b.status, coalesce(b.discount_amount,0)
-    into v_old_status, v_old_discount
+  select coalesce(b.discount_amount,0)
+    into v_old_discount
   from public.bookings b
   where b.id = p_booking_id
   for update;
