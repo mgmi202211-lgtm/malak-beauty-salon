@@ -68,7 +68,7 @@ function AccountingContent() {
       supabase
         .from("bookings")
         .select(
-          "id, service_id, booking_date, booking_time, status, discount_amount"
+          "id, customer_id, service_id, booking_date, booking_time, status, discount_amount, notes"
         )
         .order("booking_date", { ascending: false }),
 
@@ -223,15 +223,15 @@ function AccountingContent() {
     0
   );
 
+  // المتبقي الحقيقي هو صافي الفاتورة ناقص المقبوض الفعلي، وليس قيمة كل الحجوزات غير المكتملة.
   const totalRemaining = bookings
-    .filter((booking) => !["completed", "cancelled"].includes(booking.status || "pending"))
-    .reduce((sum, booking) => sum + getBookingNet(booking), 0);
+    .filter((booking) => booking.status !== "cancelled")
+    .reduce(
+      (sum, booking) => sum + Math.max(0, getBookingNet(booking) - getBookingPaid(booking.id)),
+      0
+    );
 
   const netProfit = totalRevenue - totalExpenses;
-
-  const completedBookings = bookings.filter(
-    (booking) => booking.status === "completed"
-  );
 
   const reportStart =
     reportPeriod === "daily"
@@ -254,7 +254,7 @@ function AccountingContent() {
       item.expense_date <= reportEnd
   );
 
-  // الإيرادات تُحسب حسب تاريخ اعتماد اكتمال الخدمة
+  // الإيرادات تُحسب حسب تاريخ إنشاء الفاتورة وتسجيلها محاسبيًا
   const reportRevenues = revenues.filter(
     (item) =>
       item.revenue_date >= reportStart &&
@@ -271,11 +271,12 @@ function AccountingContent() {
     0
   );
 
-  // إجمالي خصومات الحجوزات التي تم تسجيلها خلال الفترة المختارة
-  const reportBookings = bookings.filter(
-    (booking) =>
-      booking.booking_date >= reportStart &&
-      booking.booking_date <= reportEnd
+  // الخصومات المعروضة تخص الفواتير التي سُجل إيرادها داخل الفترة نفسها.
+  const reportRevenueBookingIds = new Set(
+    reportRevenues.map((revenue) => String(revenue.booking_id))
+  );
+  const reportBookings = bookings.filter((booking) =>
+    reportRevenueBookingIds.has(String(booking.id))
   );
 
   const reportTotalDiscounts = reportBookings.reduce(
@@ -330,41 +331,41 @@ function AccountingContent() {
     setMessage("");
 
     const discount = Number(discountDrafts[booking.id]);
-
-    if (booking.status === "completed" || booking.status === "cancelled") {
-      setMessage("لا يمكن تعديل خصم حجز مكتمل أو ملغي.");
+    if (booking.status === "cancelled") {
+      setMessage("لا يمكن تعديل خصم فاتورة ملغاة.");
       return;
     }
-
     if (!Number.isFinite(discount) || discount < 0) {
       setMessage("قيمة الخصم غير صحيحة");
       return;
     }
 
     const total = getBookingTotal(booking);
-
     if (discount > total) {
       setMessage("الخصم لا يمكن أن يكون أكبر من إجمالي الحجز");
       return;
     }
 
-    const alreadyPaid = getBookingPaid(booking.id);
-    const newNet = total - discount;
-
-    if (alreadyPaid > newNet) {
-      setMessage(
-        "لا يمكن زيادة الخصم؛ لأن المبلغ المدفوع بالفعل أكبر من صافي الفاتورة الجديد"
-      );
+    const serviceLines = getBookingServiceItems(booking).map((item) => ({
+      service_id: Number(item.service_id),
+      price: Number(item.price || 0),
+    }));
+    if (!booking.customer_id || !serviceLines.length) {
+      setMessage("بيانات الحجز غير مكتملة؛ لم يتم تعديل الخصم.");
       return;
     }
 
     setSavingDiscount(true);
-
-    const { error } = await supabase
-      .from("bookings")
-      .update({ discount_amount: discount })
-      .eq("id", booking.id);
-
+    const { error } = await supabase.rpc("manager_update_booking", {
+      p_booking_id: Number(booking.id),
+      p_customer_id: Number(booking.customer_id),
+      p_booking_date: booking.booking_date,
+      p_booking_time: booking.booking_time,
+      p_status: booking.status || "pending",
+      p_notes: booking.notes || "",
+      p_discount_amount: discount,
+      p_service_lines: serviceLines,
+    });
     setSavingDiscount(false);
 
     if (error) {
@@ -372,7 +373,7 @@ function AccountingContent() {
       return;
     }
 
-    setMessage("تم حفظ الخصم بنجاح");
+    setMessage("تم حفظ الخصم مع مراجعة تطابق الفاتورة والتحصيل.");
     await loadExpenses();
   }
 
@@ -496,7 +497,7 @@ function AccountingContent() {
         }}
       >
         <div style={{ ...cardStyle, borderTop: "5px solid #bd8b35" }}>
-          <div style={{ color: "#8b6a2d" }}>إجمالي الإيرادات المعتمدة</div>
+          <div style={{ color: "#8b6a2d" }}>إجمالي الإيرادات المسجلة</div>
           <h2 style={{ color: "#9b7025", marginBottom: 0 }}>
             {formatMoney(totalRevenue)}
           </h2>
@@ -522,16 +523,16 @@ function AccountingContent() {
         </div>
 
         <div style={{ ...cardStyle, borderTop: "5px solid #80618f" }}>
-          <div style={{ color: "#80618f" }}>قيمة الحجوزات غير المكتملة</div>
+          <div style={{ color: "#80618f" }}>إجمالي المبالغ غير المحصلة</div>
           <h2 style={{ color: "#80618f", marginBottom: 0 }}>
             {formatMoney(totalRemaining)}
           </h2>
         </div>
 
         <div style={{ ...cardStyle, borderTop: "5px solid #548b70" }}>
-          <div style={{ color: "#397451" }}>الحجوزات المكتملة</div>
+          <div style={{ color: "#397451" }}>عدد الفواتير</div>
           <h2 style={{ color: "#397451", marginBottom: 0 }}>
-            {completedBookings.length}
+            {bookings.length}
           </h2>
         </div>
       </section>
@@ -682,19 +683,19 @@ function AccountingContent() {
           }}
         >
           <div style={{ ...cardStyle, background: "#fffaf0", borderTop: "4px solid #bd8b35" }}>
-            <div style={{ color: "#98702d", fontWeight: 700 }}>الإيرادات المعتمدة</div>
+            <div style={{ color: "#98702d", fontWeight: 700 }}>إيرادات الفواتير</div>
             <h2 style={{ color: "#98702d", margin: "10px 0 0", fontSize: "23px" }}>
               {formatMoney(reportTotalRevenue)}
             </h2>
           </div>
 
           <div style={{ ...cardStyle, background: "#fff5f8", borderTop: "4px solid #c46b91" }}>
-            <div style={{ color: "#a34770", fontWeight: 700 }}>إجمالي الخصومات</div>
+            <div style={{ color: "#a34770", fontWeight: 700 }}>إجمالي خصومات الفواتير</div>
             <h2 style={{ color: "#a34770", margin: "10px 0 0", fontSize: "23px" }}>
               {formatMoney(reportTotalDiscounts)}
             </h2>
             <div style={{ color: "#806b77", fontSize: "12px", marginTop: "6px" }}>
-              على {reportBookings.length.toLocaleString("ar-EG")} حجز خلال الفترة
+              على {reportBookings.length.toLocaleString("ar-EG")} فاتورة خلال الفترة
             </div>
           </div>
 
@@ -720,7 +721,7 @@ function AccountingContent() {
         </div>
 
         <p style={{ marginBottom: 0, color: "#806b77", lineHeight: 1.9 }}>
-          عدد الخدمات المكتملة: {reportRevenues.length.toLocaleString("ar-EG")} — عدد الحجوزات: {reportBookings.length.toLocaleString("ar-EG")}
+          عدد الفواتير المسجلة: {reportRevenues.length.toLocaleString("ar-EG")} — عدد الحجوزات: {reportBookings.length.toLocaleString("ar-EG")}
         </p>
 
         <div className="payment-report" style={{ marginTop: "30px", padding: "24px", borderRadius: "20px", background: "linear-gradient(145deg, #fff8fb 0%, #fff 70%)", border: "1px solid #f0d9e4" }}>
@@ -791,7 +792,7 @@ function AccountingContent() {
             </table>
           </div>
           <p style={{ color: "#806b77", fontSize: "13px", lineHeight: 1.9, margin: "14px 2px 0" }}>
-            * التقرير مبني على تاريخ التحصيل الفعلي، وقد يختلف عن الإيرادات التي يتم اعتمادها عند اكتمال الخدمة.
+            * الإيراد يُسجل بتاريخ إنشاء الفاتورة، بينما المقبوضات تُعرض بتاريخ التحصيل الفعلي.
           </p>
         </div>
       </section>
