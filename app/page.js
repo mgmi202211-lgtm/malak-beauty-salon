@@ -472,6 +472,7 @@ function Dashboard() {
         p_booking_date: bookingDate || todayDate(),
         p_booking_time: bookingTime || null,
         p_notes: notes.trim(),
+        p_expected_subtotal: invoiceTotal,
         p_discount_amount: discount,
         p_payment_method: paymentMethod,
         p_service_ids: selectedServices.map((service) => Number(service.id)),
