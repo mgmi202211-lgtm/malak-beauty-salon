@@ -216,7 +216,7 @@ function Dashboard() {
           0
         );
 
-      // الإيراد يُعتمد مرة واحدة عند اكتمال الخدمة
+      // الإيراد يُسجل عند حفظ الفاتورة مباشرةً
       const todayRevenue = revenues
         .filter((revenue) => revenue.revenue_date === today)
         .reduce(
@@ -578,11 +578,29 @@ function Dashboard() {
         }
       }
 
+      // تسجيل إيراد الفاتورة فور حفظها ليظهر مباشرة في ملخص إيراد اليوم.
+      if (netTotal > 0) {
+        const { error: revenueError } = await supabase
+          .from("booking_revenues")
+          .insert({
+            booking_id: newBooking.id,
+            amount: netTotal,
+            revenue_date: todayDate(),
+          });
+
+        if (revenueError) {
+          await supabase.from("booking_payments").delete().eq("booking_id", newBooking.id);
+          await supabase.from("booking_services").delete().eq("booking_id", newBooking.id);
+          await supabase.from("bookings").delete().eq("id", newBooking.id);
+          throw revenueError;
+        }
+      }
+
       setFormMessage(
-        `تم حفظ الفاتورة بنجاح — رقم الحجز: ${newBooking.id}. ` +
+        `تم حفظ الفاتورة وتسجيل إيرادها بنجاح — رقم الفاتورة: ${newBooking.id}. ` +
           `صافي الفاتورة: ${money(netTotal)}. ` +
-          `طريقة الدفع: ${paymentMethod === "cash" ? "كاش" : paymentMethod === "instapay" ? "إنستا باي" : "فودافون كاش"}. ` +
-          "سيتم اعتماد الإيراد عند اكتمال الخدمة."
+          `طريقة الدفع: ${paymentMethod === "cash" ? "كاش" : paymentMethod === "instapay" ? "إنستا باي" : "فودافون كاش"}.` +
+          "تم إضافة الإيراد إلى ملخص اليوم مباشرةً."
       );
 
       resetInvoiceForm();
