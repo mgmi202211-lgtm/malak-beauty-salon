@@ -77,7 +77,10 @@ begin
   if v_discount < 0 then
     raise exception 'قيمة الخصم لا يمكن أن تكون سالبة.';
   end if;
-  if jsonb_typeof(p_service_ids) <> 'array' or jsonb_array_length(p_service_ids) = 0 then
+  if p_service_ids is null or jsonb_typeof(p_service_ids) is distinct from 'array' then
+    raise exception 'قائمة الخدمات غير صحيحة.';
+  end if;
+  if jsonb_array_length(p_service_ids) = 0 then
     raise exception 'يجب اختيار خدمة واحدة على الأقل.';
   end if;
   if exists (
