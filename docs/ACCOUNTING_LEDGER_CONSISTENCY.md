@@ -9,7 +9,7 @@ This change set corrects the booking-to-cash and booking-to-revenue flow without
 1. Invoice creation and the first payment are now one PostgreSQL transaction through `create_booking_invoice`.
 2. The RPC calculates service prices from the database, validates the allowed payment methods, reuses a customer by phone, and creates a payment only once.
 3. A caller-generated UUID is stored in `booking_invoice_requests`; retrying the same request returns the original booking instead of creating a second invoice/payment.
-4. The RPC returns the database-calculated net total so the receipt message cannot display a stale browser-side total.
+4. The RPC compares the displayed subtotal with current database prices and rejects stale prices; it returns the database-calculated net total so the receipt message cannot display a stale browser-side total.
 5. Manager edits route through `manager_update_booking`. Changes that would make the invoice total disagree with collected payments are rejected.
 6. Revenue is recognized only when the booking becomes completed. The first recognition date uses the Cairo business date; later edits preserve that original revenue date.
 7. A paid booking cannot be cancelled until a refund/settlement process exists.
