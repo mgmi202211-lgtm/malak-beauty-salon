@@ -11,11 +11,11 @@ This change set corrects the booking-to-cash and booking-to-revenue flow without
 3. A caller-generated UUID is stored in `booking_invoice_requests`; retrying the same request returns the original booking instead of creating a second invoice/payment.
 4. The RPC compares the displayed subtotal with current database prices and rejects stale prices; it returns the database-calculated net total so the receipt message cannot display a stale browser-side total.
 5. Manager edits route through `manager_update_booking`. Changes that would make the invoice total disagree with collected payments are rejected.
-6. Revenue is recognized only when the booking becomes completed. The first recognition date uses the Cairo business date; later edits preserve that original revenue date.
-7. A paid booking cannot be cancelled until a refund/settlement process exists.
+6. Revenue is recognized immediately when the homepage invoice is created, using the Cairo invoice date; later edits update the same revenue row and preserve its original recognition date. No completed-booking action is required.
+7. An invoice with a payment or recognized revenue cannot be cancelled until a refund/credit-note settlement process exists.
 8. A booking with payments or recognized revenue cannot be hard-deleted. This preserves the financial audit trail.
 9. Accounting's outstanding balance now means actual unpaid balance (net invoice less collected payments), not the full value of every unfinished booking.
-10. Discount reporting is aligned with completed bookings whose revenue was recognized in the selected period.
+10. Discount reporting is aligned with invoices whose revenue was recorded in the selected period.
 11. Direct client-side writes to booking, service-line, payment, and revenue tables are revoked; writes go through the validated database procedures.
 
 ## Database application prerequisite
@@ -40,17 +40,15 @@ Do not run this script against production as part of this PR. The Supabase proje
 - Two concurrent requests with the same UUID: at most one transaction commits; retry returns the committed invoice.
 
 ### Revenue and edits
-- Pending booking: no revenue row.
-- Pending to completed with collected total equal to net invoice: exactly one revenue row.
-- Repeated completed edit: same revenue row and original revenue date; amount updates only if payment total remains equal.
-- Edit that changes net total away from collected total: rejected.
-- Completed to pending/cancelled: rejected.
-- Paid booking cancellation: rejected until refund/settlement is implemented.
+- New invoice: one revenue row is created in the same transaction as the booking and payment.
+- Repeated save retry with the same request UUID: no duplicate invoice, payment, or revenue.
+- Editing an invoice updates the same revenue row and preserves its original invoice date; net-total changes that disagree with recorded collections are rejected.
+- Cancellation of a paid or revenue-recognized invoice is rejected until refund/credit-note settlement is implemented.
 - Delete booking with payment/revenue: rejected; unpaid pending booking may be deleted.
 
 ### Reports
 - Outstanding balance equals sum of positive net invoice minus collected payment amounts, excluding cancelled bookings.
-- Revenue reports use `booking_revenues.revenue_date`.
+- Revenue reports use `booking_revenues.revenue_date`, set when the invoice is created.
 - Payment reports use `booking_payments.payment_date`.
 - Discount totals include only bookings whose revenue is recognized in the selected reporting period.
 
