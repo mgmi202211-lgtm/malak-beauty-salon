@@ -223,9 +223,13 @@ function AccountingContent() {
     0
   );
 
+  // المتبقي الحقيقي هو صافي الفاتورة ناقص المقبوض الفعلي، وليس قيمة كل الحجوزات غير المكتملة.
   const totalRemaining = bookings
-    .filter((booking) => !["completed", "cancelled"].includes(booking.status || "pending"))
-    .reduce((sum, booking) => sum + getBookingNet(booking), 0);
+    .filter((booking) => booking.status !== "cancelled")
+    .reduce(
+      (sum, booking) => sum + Math.max(0, getBookingNet(booking) - getBookingPaid(booking.id)),
+      0
+    );
 
   const netProfit = totalRevenue - totalExpenses;
 
@@ -271,11 +275,12 @@ function AccountingContent() {
     0
   );
 
-  // إجمالي خصومات الحجوزات التي تم تسجيلها خلال الفترة المختارة
-  const reportBookings = bookings.filter(
-    (booking) =>
-      booking.booking_date >= reportStart &&
-      booking.booking_date <= reportEnd
+  // الخصومات المعروضة تخص الخدمات المكتملة التي اعتُمد إيرادها داخل الفترة نفسها.
+  const reportRevenueBookingIds = new Set(
+    reportRevenues.map((revenue) => String(revenue.booking_id))
+  );
+  const reportBookings = bookings.filter((booking) =>
+    reportRevenueBookingIds.has(String(booking.id))
   );
 
   const reportTotalDiscounts = reportBookings.reduce(
@@ -522,7 +527,7 @@ function AccountingContent() {
         </div>
 
         <div style={{ ...cardStyle, borderTop: "5px solid #80618f" }}>
-          <div style={{ color: "#80618f" }}>قيمة الحجوزات غير المكتملة</div>
+          <div style={{ color: "#80618f" }}>إجمالي المبالغ غير المحصلة</div>
           <h2 style={{ color: "#80618f", marginBottom: 0 }}>
             {formatMoney(totalRemaining)}
           </h2>
@@ -689,12 +694,12 @@ function AccountingContent() {
           </div>
 
           <div style={{ ...cardStyle, background: "#fff5f8", borderTop: "4px solid #c46b91" }}>
-            <div style={{ color: "#a34770", fontWeight: 700 }}>إجمالي الخصومات</div>
+            <div style={{ color: "#a34770", fontWeight: 700 }}>خصومات الخدمات المكتملة</div>
             <h2 style={{ color: "#a34770", margin: "10px 0 0", fontSize: "23px" }}>
               {formatMoney(reportTotalDiscounts)}
             </h2>
             <div style={{ color: "#806b77", fontSize: "12px", marginTop: "6px" }}>
-              على {reportBookings.length.toLocaleString("ar-EG")} حجز خلال الفترة
+              على {reportBookings.length.toLocaleString("ar-EG")} خدمة مكتملة خلال الفترة
             </div>
           </div>
 
