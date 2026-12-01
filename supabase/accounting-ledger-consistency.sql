@@ -178,8 +178,8 @@ begin
 end;
 $function$;
 
-revoke all on function public.create_booking_invoice(uuid,text,text,date,time without time zone,text,numeric,numeric,text,jsonb) from public, anon;
-grant execute on function public.create_booking_invoice(uuid,text,text,date,time without time zone,text,numeric,text,jsonb) to authenticated;
+revoke all on function public.create_booking_invoice(uuid,text,text,date,time without time zone,text,numeric,numeric,text,jsonb) from public, anon, authenticated;
+grant execute on function public.create_booking_invoice(uuid,text,text,date,time without time zone,text,numeric,numeric,text,jsonb) to authenticated;
 
 create or replace function public.manager_update_booking(
   p_booking_id bigint, p_customer_id bigint, p_booking_date date,
@@ -319,7 +319,7 @@ begin
 end;
 $function$;
 
-revoke all on function public.manager_update_booking(bigint,bigint,date,time without time zone,text,text,numeric,jsonb) from public, anon;
+revoke all on function public.manager_update_booking(bigint,bigint,date,time without time zone,text,text,numeric,jsonb) from public, anon, authenticated;
 grant execute on function public.manager_update_booking(bigint,bigint,date,time without time zone,text,text,numeric,jsonb) to authenticated;
 
 create or replace function public.manager_delete_booking(p_booking_id bigint)
@@ -344,5 +344,5 @@ begin
 end;
 $function$;
 
-revoke all on function public.manager_delete_booking(bigint) from public, anon;
+revoke all on function public.manager_delete_booking(bigint) from public, anon, authenticated;
 grant execute on function public.manager_delete_booking(bigint) to authenticated;
