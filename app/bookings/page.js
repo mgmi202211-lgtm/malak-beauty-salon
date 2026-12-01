@@ -33,7 +33,8 @@ function BookingsContent() {
   }
   useEffect(() => { load(); }, []);
 
-  const statusOf = b => !b.status || b.status === "confirmed" ? "pending" : b.status;
+  // New workflow has no completed state; retain cancellation only for legacy unpaid records.
+  const statusOf = b => b.status === "cancelled" ? "cancelled" : "pending";
   const customerOf = b => customers.find(c => String(c.id) === String(b.customer_id));
   const servicesOf = b => {
     const saved = lines.filter(x => String(x.booking_id) === String(b.id));
