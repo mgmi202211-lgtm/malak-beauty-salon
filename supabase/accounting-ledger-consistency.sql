@@ -253,6 +253,16 @@ begin
     raise exception 'لا يمكن إعادة فتح أو إلغاء حجز تم اعتماد إيراده.';
   end if;
 
+  -- Read the original recognition date before updating bookings (a legacy trigger may also touch revenues).
+  select br.revenue_date into v_revenue_date
+  from public.booking_revenues br
+  where br.booking_id = p_booking_id;
+  if p_status = 'completed' and v_old_status <> 'completed' then
+    v_revenue_date := (timezone('Africa/Cairo', now()))::date;
+  elsif p_status = 'completed' then
+    v_revenue_date := coalesce(v_revenue_date, (timezone('Africa/Cairo', now()))::date);
+  end if;
+
   select (item->>'service_id')::bigint into v_first_service_id
   from jsonb_array_elements(p_service_lines) with ordinality x(item, ord)
   order by ord limit 1;
@@ -314,14 +324,11 @@ begin
   from jsonb_array_elements(p_service_lines) x(item);
 
   if p_status = 'completed' then
-    select br.revenue_date into v_revenue_date
-    from public.booking_revenues br
-    where br.booking_id = p_booking_id;
-
     insert into public.booking_revenues (booking_id, amount, revenue_date)
-    values (p_booking_id, v_net_total, coalesce(v_revenue_date, (timezone('Africa/Cairo', now()))::date))
+    values (p_booking_id, v_net_total, v_revenue_date)
     on conflict (booking_id) do update
-      set amount = excluded.amount;
+      set amount = excluded.amount,
+          revenue_date = excluded.revenue_date;
   else
     delete from public.booking_revenues where booking_id = p_booking_id;
   end if;
