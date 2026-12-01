@@ -2,6 +2,74 @@
 -- Apply this script in Supabase SQL Editor only after reviewing the target project.
 -- This is intentionally additive and does not modify or delete existing business rows.
 
+-- Preserve the invoice cutover time so old bookings are not backfilled.
+create table if not exists private.accounting_settings (
+  setting_key text primary key,
+  setting_value timestamptz not null
+);
+revoke all on table private.accounting_settings from public, anon, authenticated;
+insert into private.accounting_settings (setting_key, setting_value)
+values ('invoice_revenue_cutover_at', transaction_timestamp())
+on conflict (setting_key) do nothing;
+
+-- Legacy bookings keep the completed-only rule; invoices created after cutover
+-- become revenue immediately, regardless of appointment status.
+create or replace function private.sync_booking_revenue(p_booking_id bigint)
+returns void
+language plpgsql
+security definer
+set search_path to ''
+as $function$
+declare
+  v_booking public.bookings%rowtype;
+  v_service_total numeric(12,2);
+  v_service_count bigint;
+  v_revenue numeric(12,2);
+  v_revenue_date date;
+  v_cutover timestamptz;
+begin
+  select * into v_booking from public.bookings where id = p_booking_id;
+  if not found then
+    delete from public.booking_revenues where booking_id = p_booking_id;
+    return;
+  end if;
+  select s.setting_value into v_cutover
+  from private.accounting_settings s
+  where s.setting_key = 'invoice_revenue_cutover_at';
+  if v_cutover is null then
+    raise exception 'تاريخ بدء تسجيل الإيراد غير مضبوط.';
+  end if;
+  if v_booking.created_at is null or v_booking.created_at < v_cutover then
+    if v_booking.status <> 'completed' then
+      delete from public.booking_revenues where booking_id = p_booking_id;
+      return;
+    end if;
+  end if;
+  select count(*), coalesce(sum(bs.price), 0)
+    into v_service_count, v_service_total
+  from public.booking_services bs where bs.booking_id = p_booking_id;
+  if v_service_count = 0 then
+    select coalesce(s.price, 0) into v_service_total
+    from public.services s where s.id = v_booking.service_id;
+    v_service_total := coalesce(v_service_total, 0);
+  end if;
+  v_revenue := greatest(0, v_service_total - coalesce(v_booking.discount_amount, 0));
+  select br.revenue_date into v_revenue_date
+  from public.booking_revenues br where br.booking_id = p_booking_id;
+  if v_revenue_date is null then
+    if v_booking.created_at >= v_cutover then
+      v_revenue_date := (v_booking.created_at at time zone 'Africa/Cairo')::date;
+    else
+      v_revenue_date := (timezone('Africa/Cairo', now()))::date;
+    end if;
+  end if;
+  insert into public.booking_revenues (booking_id, amount, revenue_date)
+  values (p_booking_id, v_revenue, v_revenue_date)
+  on conflict (booking_id) do update set amount = excluded.amount;
+end;
+$function$;
+
+
 create table if not exists public.booking_invoice_requests (
   request_id uuid primary key,
   booking_id bigint not null unique references public.bookings(id) on delete cascade,
@@ -178,7 +246,9 @@ begin
 
   -- Recognize revenue immediately when the invoice is created, independent of appointment status.
   insert into public.booking_revenues (booking_id, amount, revenue_date)
-  values (v_booking_id, v_net_total, (timezone('Africa/Cairo', now()))::date);
+  values (v_booking_id, v_net_total, (timezone('Africa/Cairo', now()))::date)
+  on conflict (booking_id) do update
+    set amount = excluded.amount;
 
   insert into public.booking_invoice_requests (request_id, booking_id, created_by)
   values (p_request_id, v_booking_id, v_user_id);
