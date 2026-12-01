@@ -465,7 +465,7 @@ function Dashboard() {
         invoiceRequestIdRef.current = crypto.randomUUID();
       }
 
-      const { data: newBookingId, error } = await supabase.rpc("create_booking_invoice", {
+      const { data: invoiceResult, error } = await supabase.rpc("create_booking_invoice", {
         p_request_id: invoiceRequestIdRef.current,
         p_customer_name: name,
         p_customer_phone: phone || null,
@@ -479,7 +479,9 @@ function Dashboard() {
 
       if (error) throw error;
 
-      const netTotal = invoiceTotal - discount;
+      const newBookingId = invoiceResult?.booking_id;
+      const netTotal = Number(invoiceResult?.net_total);
+      if (!newBookingId || !Number.isFinite(netTotal)) throw new Error("لم يرجع النظام إجمالي الفاتورة المعتمد.");
       setFormMessage(
         `تم حفظ الفاتورة بنجاح — رقم الحجز: ${newBookingId}. ` +
         `صافي الفاتورة: ${money(netTotal)}. ` +
