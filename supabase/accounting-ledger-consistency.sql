@@ -22,7 +22,7 @@ create or replace function public.create_booking_invoice(
   p_discount_amount numeric,
   p_payment_method text,
   p_service_ids jsonb
-) returns bigint
+) returns jsonb
 language plpgsql
 security definer
 set search_path = ''
@@ -50,7 +50,13 @@ begin
   from public.booking_invoice_requests r
   where r.request_id = p_request_id and r.created_by = v_user_id;
   if found then
-    return v_existing_booking_id;
+    return (
+      select jsonb_build_object(
+        'booking_id', b.id,
+        'net_total', greatest(0, coalesce((select sum(bs.price) from public.booking_services bs where bs.booking_id = b.id), 0) - coalesce(b.discount_amount,0))
+      )
+      from public.bookings b where b.id = v_existing_booking_id
+    );
   end if;
   if exists (
     select 1 from public.booking_invoice_requests r
@@ -154,7 +160,11 @@ begin
   insert into public.booking_invoice_requests (request_id, booking_id, created_by)
   values (p_request_id, v_booking_id, v_user_id);
 
-  return v_booking_id;
+  return jsonb_build_object(
+    'booking_id', v_booking_id,
+    'net_total', v_net_total,
+    'payment_method', p_payment_method
+  );
 end;
 $function$;
 
