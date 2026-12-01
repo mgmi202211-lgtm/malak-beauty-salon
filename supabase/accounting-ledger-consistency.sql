@@ -176,6 +176,10 @@ begin
     );
   end if;
 
+  -- Recognize revenue immediately when the invoice is created, independent of appointment status.
+  insert into public.booking_revenues (booking_id, amount, revenue_date)
+  values (v_booking_id, v_net_total, (timezone('Africa/Cairo', now()))::date);
+
   insert into public.booking_invoice_requests (request_id, booking_id, created_by)
   values (p_request_id, v_booking_id, v_user_id);
 
@@ -249,19 +253,11 @@ begin
   if not found then
     raise exception 'الحجز غير موجود.';
   end if;
-  if v_old_status = 'completed' and p_status <> 'completed' then
-    raise exception 'لا يمكن إعادة فتح أو إلغاء حجز تم اعتماد إيراده.';
-  end if;
-
-  -- Read the original recognition date before updating bookings (a legacy trigger may also touch revenues).
+  -- Preserve the original invoice-recognition date, even when appointment details are edited.
   select br.revenue_date into v_revenue_date
   from public.booking_revenues br
   where br.booking_id = p_booking_id;
-  if p_status = 'completed' and v_old_status <> 'completed' then
-    v_revenue_date := (timezone('Africa/Cairo', now()))::date;
-  elsif p_status = 'completed' then
-    v_revenue_date := coalesce(v_revenue_date, (timezone('Africa/Cairo', now()))::date);
-  end if;
+  v_revenue_date := coalesce(v_revenue_date, (timezone('Africa/Cairo', now()))::date);
 
   select (item->>'service_id')::bigint into v_first_service_id
   from jsonb_array_elements(p_service_lines) with ordinality x(item, ord)
@@ -292,20 +288,17 @@ begin
   select coalesce(sum(bp.amount),0) into v_paid_total
   from public.booking_payments bp where bp.booking_id = p_booking_id;
 
-  if p_status = 'cancelled' and v_paid_total > 0 then
-    raise exception 'لا يمكن إلغاء حجز تم تحصيله قبل تسجيل رد المبلغ أو تسويته.';
+  if p_status = 'cancelled' and (
+    v_paid_total > 0
+    or exists (select 1 from public.booking_revenues where booking_id = p_booking_id)
+  ) then
+    raise exception 'لا يمكن إلغاء فاتورة مسجلة ماليًا قبل تسجيل رد المبلغ أو إشعار دائن معتمد.';
   end if;
 
   if v_net_total is distinct from v_old_net
-     and (v_paid_total > 0 or v_old_status = 'completed')
+     and (v_paid_total > 0 or exists (select 1 from public.booking_revenues where booking_id = p_booking_id))
      and v_paid_total <> v_net_total then
     raise exception 'لا يمكن تغيير صافي الفاتورة لأن ذلك سيجعلها غير متطابقة مع التحصيل المسجل. يلزم تسجيل تسوية مالية أولاً.';
-  end if;
-
-  if p_status = 'completed'
-     and v_old_status <> 'completed'
-     and v_paid_total <> v_net_total then
-    raise exception 'لا يمكن اعتماد الإيراد قبل تطابق إجمالي التحصيل مع صافي الفاتورة.';
   end if;
 
   update public.bookings
@@ -323,14 +316,13 @@ begin
   select p_booking_id, (item->>'service_id')::bigint, (item->>'price')::numeric
   from jsonb_array_elements(p_service_lines) x(item);
 
-  if p_status = 'completed' then
+  if p_status <> 'cancelled' then
+    -- Every invoice is already revenue; edits update the same row, never create a second one.
     insert into public.booking_revenues (booking_id, amount, revenue_date)
     values (p_booking_id, v_net_total, v_revenue_date)
     on conflict (booking_id) do update
       set amount = excluded.amount,
           revenue_date = excluded.revenue_date;
-  else
-    delete from public.booking_revenues where booking_id = p_booking_id;
   end if;
 end;
 $function$;
