@@ -16,6 +16,7 @@ This change set corrects the booking-to-cash and booking-to-revenue flow without
 8. A booking with payments or recognized revenue cannot be hard-deleted. This preserves the financial audit trail.
 9. Accounting's outstanding balance now means actual unpaid balance (net invoice less collected payments), not the full value of every unfinished booking.
 10. Discount reporting is aligned with completed bookings whose revenue was recognized in the selected period.
+11. Direct client-side writes to booking, service-line, payment, and revenue tables are revoked; writes go through the validated database procedures.
 
 ## Database application prerequisite
 
