@@ -699,7 +699,7 @@ function AccountingContent() {
               {formatMoney(reportTotalDiscounts)}
             </h2>
             <div style={{ color: "#806b77", fontSize: "12px", marginTop: "6px" }}>
-              على {reportBookings.length.toLocaleString("ar-EG")} خدمة مكتملة خلال الفترة
+              على {reportBookings.length.toLocaleString("ar-EG")} حجز مكتمل خلال الفترة
             </div>
           </div>
 
