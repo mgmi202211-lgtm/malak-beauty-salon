@@ -68,7 +68,7 @@ function BookingsContent() {
   async function removeBooking(b) {
     if (!manager) return;
     const customer = customerOf(b);
-    if (!window.confirm("تأكيد الحذف النهائي للحجز رقم " + b.id + " للعميلة " + (customer?.full_name || "") + "؟ سيتم حذف الحجز وكل الخدمات والإيرادات والمدفوعات المرتبطة به من الحسابات والتقارير. لا يمكن التراجع عن هذا الإجراء.")) return;
+    if (!window.confirm("تأكيد حذف الحجز رقم " + b.id + " للعميلة " + (customer?.full_name || "") + "؟ لا يسمح النظام بحذف أي حجز له تحصيل أو إيراد مسجل حفاظًا على السجل المالي.")) return;
     setDeleting(b.id);
     const { error } = await supabase.rpc("manager_delete_booking", { p_booking_id: Number(b.id) });
     setDeleting(null);
