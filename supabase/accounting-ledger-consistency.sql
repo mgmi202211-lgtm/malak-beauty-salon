@@ -19,6 +19,7 @@ create or replace function public.create_booking_invoice(
   p_booking_date date,
   p_booking_time time without time zone,
   p_notes text,
+  p_expected_subtotal numeric,
   p_discount_amount numeric,
   p_payment_method text,
   p_service_ids jsonb
@@ -77,6 +78,9 @@ begin
   if v_discount < 0 then
     raise exception 'قيمة الخصم لا يمكن أن تكون سالبة.';
   end if;
+  if p_expected_subtotal is null or p_expected_subtotal < 0 then
+    raise exception 'إجمالي الخدمات المعروض غير صحيح.';
+  end if;
   if p_service_ids is null or jsonb_typeof(p_service_ids) is distinct from 'array' then
     raise exception 'قائمة الخدمات غير صحيحة.';
   end if;
@@ -104,6 +108,9 @@ begin
   end if;
   if (select count(distinct x.value) from jsonb_array_elements_text(p_service_ids) x(value)) <> v_requested_count then
     raise exception 'لا يمكن إضافة الخدمة نفسها أكثر من مرة في الفاتورة.';
+  end if;
+  if p_expected_subtotal <> v_subtotal then
+    raise exception 'تغير سعر إحدى الخدمات بعد فتح الفاتورة. حدّثي الصفحة وراجعي الأسعار قبل الحفظ.';
   end if;
   if v_discount > v_subtotal then
     raise exception 'قيمة الخصم أكبر من إجمالي الخدمات.';
@@ -171,7 +178,7 @@ begin
 end;
 $function$;
 
-revoke all on function public.create_booking_invoice(uuid,text,text,date,time without time zone,text,numeric,text,jsonb) from public, anon;
+revoke all on function public.create_booking_invoice(uuid,text,text,date,time without time zone,text,numeric,numeric,text,jsonb) from public, anon;
 grant execute on function public.create_booking_invoice(uuid,text,text,date,time without time zone,text,numeric,text,jsonb) to authenticated;
 
 create or replace function public.manager_update_booking(
