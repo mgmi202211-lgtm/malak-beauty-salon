@@ -87,6 +87,7 @@ function Dashboard() {
   // بيانات الخصم والتحصيل
   const [discountAmount, setDiscountAmount] = useState("0");
   const [paymentMethod, setPaymentMethod] = useState("cash");
+  const invoiceRequestIdRef = useRef(null);
 
   const [saving, setSaving] = useState(false);
   const [formMessage, setFormMessage] = useState("");
@@ -441,152 +442,51 @@ function Dashboard() {
   }
 
   // حفظ الفاتورة وتسجيل تحصيل قيمتها بطريقة الدفع المختارة
+  // إنشاء الفاتورة والتحصيل داخل معاملة واحدة مع مفتاح يمنع التكرار عند إعادة المحاولة.
   async function saveInvoice(event) {
     event.preventDefault();
-
     setFormError("");
     setFormMessage("");
 
     const name = customerName.trim();
     const phone = normalizePhone(customerPhone);
-
     const discount = Number(discountAmount || 0);
-    const netTotal = invoiceTotal - discount;
 
-    if (!name) {
-      setFormError("اكتبي اسم العميلة");
-      return;
-    }
-
-    if (phone && phone.length !== 11) {
-      setFormError("رقم الهاتف يجب أن يتكون من 11 رقمًا");
-      return;
-    }
-
-    if (selectedServices.length === 0) {
-      setFormError("أضيفي خدمة واحدة على الأقل للفاتورة");
-      return;
-    }
-
-    if (!Number.isFinite(discount) || discount < 0) {
-      setFormError("قيمة الخصم غير صحيحة");
-      return;
-    }
-
-    if (discount > invoiceTotal) {
-      setFormError("الخصم لا يمكن أن يكون أكبر من إجمالي الخدمات");
-      return;
-    }
+    if (!name) return setFormError("اكتبي اسم العميلة");
+    if (phone && phone.length !== 11) return setFormError("رقم الهاتف يجب أن يتكون من 11 رقمًا");
+    if (selectedServices.length === 0) return setFormError("أضيفي خدمة واحدة على الأقل للفاتورة");
+    if (!Number.isFinite(discount) || discount < 0) return setFormError("قيمة الخصم غير صحيحة");
+    if (discount > invoiceTotal) return setFormError("الخصم لا يمكن أن يكون أكبر من إجمالي الخدمات");
 
     try {
       setSaving(true);
-
-      let customer = customerFound;
-
-      let existingCustomers = null;
-      if (phone) {
-        const result = await supabase
-          .from("customers")
-          .select("*")
-          .eq("phone", phone)
-          .limit(1);
-        if (result.error) throw result.error;
-        existingCustomers = result.data;
-      } else if (customerFound?.id) {
-        existingCustomers = [customerFound];
-      } else {
-        const result = await supabase
-          .from("customers")
-          .select("*")
-          .ilike("full_name", name)
-          .is("phone", null)
-          .limit(1);
-        if (result.error) throw result.error;
-        existingCustomers = result.data;
+      if (!invoiceRequestIdRef.current) {
+        invoiceRequestIdRef.current = crypto.randomUUID();
       }
 
-      if (existingCustomers && existingCustomers.length > 0) {
-        customer = existingCustomers[0];
-      } else {
-        const { data: newCustomer, error: customerError } =
-          await supabase
-            .from("customers")
-            .insert({
-              full_name: name,
-              phone: phone || null,
-            })
-            .select()
-            .single();
+      const { data: newBookingId, error } = await supabase.rpc("create_booking_invoice", {
+        p_request_id: invoiceRequestIdRef.current,
+        p_customer_name: name,
+        p_customer_phone: phone || null,
+        p_booking_date: bookingDate || todayDate(),
+        p_booking_time: bookingTime || null,
+        p_notes: notes.trim(),
+        p_discount_amount: discount,
+        p_payment_method: paymentMethod,
+        p_service_ids: selectedServices.map((service) => Number(service.id)),
+      });
 
-        if (customerError) throw customerError;
+      if (error) throw error;
 
-        customer = newCustomer;
-      }
-
-      // إنشاء الحجز وحفظ الخصم
-      const { data: newBooking, error: bookingError } =
-        await supabase
-          .from("bookings")
-          .insert({
-            customer_id: customer.id,
-            service_id: selectedServices[0].id,
-            booking_date: bookingDate || todayDate(),
-            booking_time:
-              bookingTime || new Date().toTimeString().slice(0, 8),
-            status: "pending",
-            notes: notes.trim(),
-            discount_amount: discount,
-          })
-          .select()
-          .single();
-
-      if (bookingError) throw bookingError;
-
-      // حفظ جميع خدمات الفاتورة بالأسعار وقت الحجز
-      const rows = selectedServices.map((service) => ({
-        booking_id: newBooking.id,
-        service_id: service.id,
-        price: service.price,
-      }));
-
-      const { error: servicesError } = await supabase
-        .from("booking_services")
-        .insert(rows);
-
-      if (servicesError) {
-        // محاولة حذف الحجز إذا فشل حفظ الخدمات
-        await supabase.from("bookings").delete().eq("id", newBooking.id);
-        throw servicesError;
-      }
-
-      // تسجيل تحصيل صافي الفاتورة مرة واحدة عند حفظها
-      if (netTotal > 0) {
-        const { error: paymentError } = await supabase
-          .from("booking_payments")
-          .insert({
-            booking_id: newBooking.id,
-            amount: netTotal,
-            payment_method: paymentMethod,
-            payment_date: todayDate(),
-            notes: "تحصيل الفاتورة عند إنشائها",
-          });
-
-        if (paymentError) {
-          await supabase.from("booking_services").delete().eq("booking_id", newBooking.id);
-          await supabase.from("bookings").delete().eq("id", newBooking.id);
-          throw paymentError;
-        }
-      }
-
+      const netTotal = invoiceTotal - discount;
       setFormMessage(
-        `تم حفظ الفاتورة بنجاح — رقم الحجز: ${newBooking.id}. ` +
-          `صافي الفاتورة: ${money(netTotal)}. ` +
-          `طريقة الدفع: ${paymentMethod === "cash" ? "كاش" : paymentMethod === "instapay" ? "إنستا باي" : "فودافون كاش"}. ` +
-          "سيتم اعتماد الإيراد عند اكتمال الخدمة."
+        `تم حفظ الفاتورة بنجاح — رقم الحجز: ${newBookingId}. ` +
+        `صافي الفاتورة: ${money(netTotal)}. ` +
+        `طريقة الدفع: ${paymentMethod === "cash" ? "كاش" : paymentMethod === "instapay" ? "إنستا باي" : "فودافون كاش"}. ` +
+        "تم تسجيل التحصيل مرة واحدة، وسيتم اعتماد الإيراد عند اكتمال الخدمة."
       );
 
       resetInvoiceForm();
-
       await loadDashboard({ showLoading: false });
     } catch (error) {
       console.error("Save Invoice Error:", error);
