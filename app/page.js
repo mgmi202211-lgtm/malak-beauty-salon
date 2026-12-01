@@ -439,9 +439,10 @@ function Dashboard() {
     setNotes("");
     setDiscountAmount("0");
     setPaymentMethod("cash");
+    invoiceRequestIdRef.current = null;
   }
 
-  // حفظ الفاتورة وتسجيل تحصيل قيمتها بطريقة الدفع المختارة
+  // إنشاء الفاتورة والتحصيل داخل معاملة واحدة مع مفتاح يمنع التكرار عند إعادة المحاولة.
   // إنشاء الفاتورة والتحصيل داخل معاملة واحدة مع مفتاح يمنع التكرار عند إعادة المحاولة.
   async function saveInvoice(event) {
     event.preventDefault();
